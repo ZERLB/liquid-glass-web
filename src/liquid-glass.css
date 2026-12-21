@@ -1,0 +1,709 @@
+/* ============================================================================
+   Liquid Glass Web — iOS 26-inspired translucent glass UI for the web
+   Zero dependencies · Light & Dark · Clear & Tinted variants · Accessible
+   ============================================================================ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Crisp 1 physical pixel hairline across 1x / 2x / 3x displays */
+  --lg-px: 1px;
+  --lg-px2: 2px;
+
+  /* Surface & typography tokens */
+  --lg-bg: #fafafa;
+  --lg-ink: #111112;
+  --lg-ink-muted: #52525b;
+  --lg-solid: #f4f4f6;
+  --lg-accent: #0064d4;
+
+  /* Clear Glass material (default: minimal blur, bright specular edge highlights) */
+  --lg-filter: blur(0.7px) brightness(0.9875);
+  --lg-tint: rgba(255, 255, 255, 0.25);
+  --lg-tint-pill: rgba(255, 255, 255, 0.28);
+  --lg-tint-input: rgba(255, 255, 255, 0.58);
+  --lg-tint-card: rgba(255, 255, 255, 0.78);
+
+  /* Multi-layer specular inset rim highlights (light mode) */
+  --lg-rim-light:
+    inset 0 3.7px 0 rgba(255, 255, 255, 0.17),
+    inset 0 3px 0 rgba(255, 255, 255, 0.398),
+    inset 0 2.67px 0 rgba(255, 255, 255, 0.34),
+    inset 0 2px 0 rgba(255, 255, 255, 0.485),
+    inset 0 -5px 0 rgba(255, 255, 255, 0.17),
+    inset 0 -4px 0 rgba(255, 255, 255, 0.193),
+    inset 0 -3px 0 rgba(255, 255, 255, 0.507),
+    inset 0 -1.34px 0 rgba(255, 255, 255, 0.485);
+  --lg-rim-light-sm: var(--lg-rim-light);
+
+  /* Subtle top & side depth shading */
+  --lg-grad-top: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 4px,
+    rgba(0, 0, 0, 0.004) 4px,
+    rgba(0, 0, 0, 0.008) 5.7px,
+    rgba(0, 0, 0, 0.016) 6.3px,
+    rgba(0, 0, 0, 0.02) 7px,
+    rgba(0, 0, 0, 0.02) 13px,
+    rgba(0, 0, 0, 0) 19px
+  );
+  --lg-grad-sides: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.02) 0,
+    rgba(0, 0, 0, 0.02) 7px,
+    rgba(0, 0, 0, 0) 11px,
+    rgba(0, 0, 0, 0) calc(100% - 11px),
+    rgba(0, 0, 0, 0.02) calc(100% - 7px),
+    rgba(0, 0, 0, 0.02) 100%
+  );
+
+  /* Outer hairline + soft ambient shadow */
+  --lg-edge:
+    0 0 0 var(--lg-px) rgba(0, 0, 0, 0.065),
+    0 0 0 var(--lg-px2) rgba(0, 0, 0, 0.05),
+    calc(-1 * var(--lg-px)) 0 0 0 rgba(0, 0, 0, 0.18),
+    calc(-1 * var(--lg-px2)) 0 0 0 rgba(0, 0, 0, 0.126),
+    var(--lg-px) 0 0 0 rgba(0, 0, 0, 0.18),
+    var(--lg-px2) 0 0 0 rgba(0, 0, 0, 0.126);
+  --lg-shadow: 0 2px 14px rgba(0, 0, 0, 0.05);
+  --lg-card-border: rgba(23, 23, 26, 0.09);
+  --lg-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(0, 0, 0, 0.04),
+    0 12px 28px -18px rgba(0, 0, 0, 0.22);
+
+  /* Tab lens & segmented control tokens */
+  --lg-lens-bg: rgba(0, 0, 0, 0.085);
+  --lg-bubble-edge: rgba(0, 0, 0, 0.16);
+  --lg-bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --lg-seg-track: rgba(23, 23, 26, 0.07);
+  --lg-seg-active: rgba(255, 255, 255, 0.92);
+  --lg-seg-active-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.95),
+    0 2px 10px rgba(0, 0, 0, 0.12);
+
+  /* Component geometry */
+  --lg-btn-size: 44px;
+  --lg-tabbar-height: 62px;
+  --lg-tabbar-margin: 16px;
+  --lg-tabbar-max-width: 420px;
+  --lg-tabbar-pad: 7.5px;
+  --lg-lens-inset: 7.3px;
+  --lg-lens-extra: 7.7px;
+  --lg-icon-size: 24px;
+  --lg-input-height: 44px;
+  --lg-fade-top-height: 112px;
+  --lg-fade-bottom-height: 28px;
+}
+
+@media (min-resolution: 2dppx) {
+  :root {
+    --lg-px: 0.5px;
+    --lg-px2: 1px;
+  }
+}
+
+@media (min-resolution: 3dppx) {
+  :root {
+    --lg-px: 0.34px;
+    --lg-px2: 0.67px;
+  }
+}
+
+/* Dark tokens when system prefers dark (unless light forced) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-lg-theme="light"]) {
+    --lg-bg: #0a0a0a;
+    --lg-ink: #ffffff;
+    --lg-ink-muted: #a1a2aa;
+    --lg-solid: #202022;
+    --lg-accent: #4b93ff;
+    --lg-filter: blur(0.7px) brightness(0.7);
+    --lg-tint: rgba(255, 255, 255, 0.103);
+    --lg-tint-pill: rgba(255, 255, 255, 0.115);
+    --lg-tint-input: rgba(28, 28, 32, 0.68);
+    --lg-tint-card: rgba(255, 255, 255, 0.055);
+    --lg-rim-light:
+      inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
+      inset 0 1px 0 rgba(255, 255, 255, 0.0764),
+      inset 0 0.67px 0 rgba(255, 255, 255, 0.092),
+      inset 0 0.34px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1.34px 0 rgba(255, 255, 255, 0.054),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.076),
+      inset 0 -0.67px 0 rgba(255, 255, 255, 0.071),
+      inset 0 -0.34px 0 rgba(255, 255, 255, 0.101);
+    --lg-rim-light-sm:
+      inset 0 1.34px 0 rgba(255, 255, 255, 0.054),
+      inset 0 1px 0 rgba(255, 255, 255, 0.076),
+      inset 0 0.67px 0 rgba(255, 255, 255, 0.071),
+      inset 0 0.34px 0 rgba(255, 255, 255, 0.101),
+      inset 0 -1.34px 0 rgba(255, 255, 255, 0.054),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.076),
+      inset 0 -0.67px 0 rgba(255, 255, 255, 0.071),
+      inset 0 -0.34px 0 rgba(255, 255, 255, 0.101);
+    --lg-grad-top: linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 1.34px,
+      rgba(255, 255, 255, 0.04) 1.34px,
+      rgba(255, 255, 255, 0.031) 2px,
+      rgba(255, 255, 255, 0.022) 2.67px,
+      rgba(255, 255, 255, 0.013) 3.34px,
+      rgba(255, 255, 255, 0.009) 4px,
+      rgba(255, 255, 255, 0.004) 6px,
+      rgba(255, 255, 255, 0) 7px,
+      rgba(255, 255, 255, 0) calc(100% - 8px),
+      rgba(255, 255, 255, 0.009) calc(100% - 6px),
+      rgba(255, 255, 255, 0.013) calc(100% - 5px),
+      rgba(255, 255, 255, 0.022) calc(100% - 3.7px),
+      rgba(255, 255, 255, 0.031) calc(100% - 2.34px),
+      rgba(255, 255, 255, 0.036) calc(100% - 1.67px),
+      rgba(255, 255, 255, 0.036) calc(100% - 1.34px),
+      transparent calc(100% - 1.34px)
+    );
+    --lg-grad-sides: linear-gradient(transparent, transparent);
+    --lg-edge:
+      calc(-1 * var(--lg-px)) 0 0 0 rgba(0, 0, 0, 0.43),
+      calc(-1 * var(--lg-px2)) 0 0 0 rgba(0, 0, 0, 0.3),
+      var(--lg-px) 0 0 0 rgba(0, 0, 0, 0.43),
+      var(--lg-px2) 0 0 0 rgba(0, 0, 0, 0.3),
+      0 var(--lg-px) 0 0 rgba(0, 0, 0, 0.2);
+    --lg-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    --lg-card-border: rgba(255, 255, 255, 0.1);
+    --lg-card-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 12px 28px -18px rgba(0, 0, 0, 0.6);
+    --lg-lens-bg: rgba(255, 255, 255, 0.14);
+    --lg-bubble-edge: rgba(255, 255, 255, 0.35);
+    --lg-bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    --lg-seg-track: rgba(255, 255, 255, 0.08);
+    --lg-seg-active: rgba(255, 255, 255, 0.16);
+    --lg-seg-active-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.2),
+      0 2px 10px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Explicit dark theme override */
+:root[data-lg-theme="dark"] {
+  color-scheme: dark;
+  --lg-bg: #0a0a0a;
+  --lg-ink: #ffffff;
+  --lg-ink-muted: #a1a2aa;
+  --lg-solid: #202022;
+  --lg-accent: #4b93ff;
+  --lg-filter: blur(0.7px) brightness(0.7);
+  --lg-tint: rgba(255, 255, 255, 0.103);
+  --lg-tint-pill: rgba(255, 255, 255, 0.115);
+  --lg-tint-input: rgba(28, 28, 32, 0.58);
+  --lg-tint-card: rgba(255, 255, 255, 0.055);
+  --lg-rim-light:
+    inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
+    inset 0 1px 0 rgba(255, 255, 255, 0.0764),
+    inset 0 0.67px 0 rgba(255, 255, 255, 0.092),
+    inset 0 0.34px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -1.34px 0 rgba(255, 255, 255, 0.054),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.076),
+    inset 0 -0.67px 0 rgba(255, 255, 255, 0.071),
+    inset 0 -0.34px 0 rgba(255, 255, 255, 0.101);
+  --lg-rim-light-sm:
+    inset 0 1.34px 0 rgba(255, 255, 255, 0.054),
+    inset 0 1px 0 rgba(255, 255, 255, 0.076),
+    inset 0 0.67px 0 rgba(255, 255, 255, 0.071),
+    inset 0 0.34px 0 rgba(255, 255, 255, 0.101),
+    inset 0 -1.34px 0 rgba(255, 255, 255, 0.054),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.076),
+    inset 0 -0.67px 0 rgba(255, 255, 255, 0.071),
+    inset 0 -0.34px 0 rgba(255, 255, 255, 0.101);
+  --lg-grad-top: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 1.34px,
+    rgba(255, 255, 255, 0.04) 1.34px,
+    rgba(255, 255, 255, 0.031) 2px,
+    rgba(255, 255, 255, 0.022) 2.67px,
+    rgba(255, 255, 255, 0.013) 3.34px,
+    rgba(255, 255, 255, 0.009) 4px,
+    rgba(255, 255, 255, 0.004) 6px,
+    rgba(255, 255, 255, 0) 7px,
+    rgba(255, 255, 255, 0) calc(100% - 8px),
+    rgba(255, 255, 255, 0.009) calc(100% - 6px),
+    rgba(255, 255, 255, 0.013) calc(100% - 5px),
+    rgba(255, 255, 255, 0.022) calc(100% - 3.7px),
+    rgba(255, 255, 255, 0.031) calc(100% - 2.34px),
+    rgba(255, 255, 255, 0.036) calc(100% - 1.67px),
+    rgba(255, 255, 255, 0.036) calc(100% - 1.34px),
+    transparent calc(100% - 1.34px)
+  );
+  --lg-grad-sides: linear-gradient(transparent, transparent);
+  --lg-edge:
+    calc(-1 * var(--lg-px)) 0 0 0 rgba(0, 0, 0, 0.43),
+    calc(-1 * var(--lg-px2)) 0 0 0 rgba(0, 0, 0, 0.3),
+    var(--lg-px) 0 0 0 rgba(0, 0, 0, 0.43),
+    var(--lg-px2) 0 0 0 rgba(0, 0, 0, 0.3),
+    0 var(--lg-px) 0 0 rgba(0, 0, 0, 0.2);
+  --lg-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  --lg-card-border: rgba(255, 255, 255, 0.1);
+  --lg-card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 12px 28px -18px rgba(0, 0, 0, 0.6);
+  --lg-lens-bg: rgba(255, 255, 255, 0.14);
+  --lg-bubble-edge: rgba(255, 255, 255, 0.35);
+  --lg-bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --lg-seg-track: rgba(255, 255, 255, 0.08);
+  --lg-seg-active: rgba(255, 255, 255, 0.16);
+  --lg-seg-active-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.2),
+    0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-lg-theme="light"] {
+  color-scheme: light;
+}
+
+/* ============================================================================
+   Tinted / Frosted Glass Variant (high-readability over photos & busy UI)
+   Apply data-lg-variant="tinted" on <html> or any specific element
+   ============================================================================ */
+[data-lg-variant="tinted"] {
+  --lg-filter: blur(22px) saturate(1.55);
+  --lg-tint: rgba(255, 255, 255, var(--lg-tint-opacity, 0.72));
+  --lg-tint-pill: rgba(255, 255, 255, var(--lg-tint-opacity, 0.76));
+  --lg-tint-input: rgba(255, 255, 255, var(--lg-tint-opacity, 0.78));
+  --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.13), 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-lg-theme="light"]) [data-lg-variant="tinted"],
+  :root:not([data-lg-theme="light"])[data-lg-variant="tinted"] {
+    --lg-tint: rgba(44, 46, 54, var(--lg-tint-opacity, 0.62));
+    --lg-tint-pill: rgba(44, 46, 54, var(--lg-tint-opacity, 0.66));
+    --lg-tint-input: rgba(40, 42, 50, var(--lg-tint-opacity, 0.72));
+    --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.28);
+  }
+}
+
+:root[data-lg-theme="dark"] [data-lg-variant="tinted"],
+:root[data-lg-theme="dark"][data-lg-variant="tinted"] {
+  --lg-tint: rgba(44, 46, 54, var(--lg-tint-opacity, 0.62));
+  --lg-tint-pill: rgba(44, 46, 54, var(--lg-tint-opacity, 0.66));
+  --lg-tint-input: rgba(40, 42, 50, var(--lg-tint-opacity, 0.72));
+  --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.48), 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+
+/* ============================================================================
+   Core Glass Surface
+   ============================================================================ */
+.lg-glass {
+  position: relative;
+  border-radius: var(--lg-radius, 999px);
+  background-color: var(--lg-tint);
+  -webkit-backdrop-filter: var(--lg-filter);
+  backdrop-filter: var(--lg-filter);
+  box-shadow: var(--lg-rim-light), var(--lg-edge), var(--lg-shadow);
+  color: var(--lg-ink);
+  box-sizing: border-box;
+}
+
+.lg-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lg-grad-top), var(--lg-grad-sides);
+  pointer-events: none;
+}
+
+.lg-glass > * {
+  position: relative;
+}
+
+/* ============================================================================
+   Glass Buttons & Pill Badges
+   ============================================================================ */
+.lg-btn {
+  width: var(--lg-btn-size);
+  height: var(--lg-btn-size);
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  padding: 0;
+  font: 500 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--lg-rim-light-sm), var(--lg-edge), var(--lg-shadow);
+  transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.lg-btn:active {
+  transform: scale(1.06);
+}
+
+.lg-btn:focus-visible,
+.lg-tab:focus-visible,
+.lg-seg-tab:focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: 2px;
+}
+
+.lg-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.lg-btn-pill {
+  width: auto;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+
+.lg-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  font: 600 14px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  white-space: nowrap;
+  background-color: var(--lg-tint-pill);
+  box-shadow: var(--lg-rim-light-sm), var(--lg-edge), var(--lg-shadow);
+}
+
+/* ============================================================================
+   Glass Input / Composer Bar
+   ============================================================================ */
+.lg-input {
+  --lg-radius: 22px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--lg-input-height);
+  padding: 0 14px 0 12px;
+  background-color: var(--lg-tint-input);
+  font: 400 16px/22px -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+.lg-input textarea,
+.lg-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--lg-ink);
+  font: inherit;
+  padding: 10px 0;
+}
+
+.lg-input ::placeholder {
+  color: var(--lg-ink-muted);
+  opacity: 1;
+}
+
+/* ============================================================================
+   Glass Cards (high performance: no per-card backdrop blur by default)
+   ============================================================================ */
+.lg-card {
+  position: relative;
+  border-radius: 20px;
+  background-color: var(--lg-tint-card);
+  border: 1px solid var(--lg-card-border);
+  box-shadow: var(--lg-card-shadow);
+  color: var(--lg-ink);
+  box-sizing: border-box;
+}
+
+.lg-card-blur {
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
+}
+
+/* ============================================================================
+   Floating Tab Bar + Travelling Lens
+   Responsive: pinned cleanly on mobile with safe-area, centered max-width on desktop
+   ============================================================================ */
+.lg-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(var(--lg-tabbar-margin), calc(env(safe-area-inset-bottom, 0px) - 8px));
+  margin-inline: auto;
+  width: min(calc(100% - 2 * var(--lg-tabbar-margin)), var(--lg-tabbar-max-width));
+  height: var(--lg-tabbar-height);
+  padding: 0 var(--lg-tabbar-pad);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: stretch;
+  z-index: 30;
+  transform-origin: 50% 50%;
+}
+
+.lg-tabbar-inline {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  right: auto;
+}
+
+.lg-tab {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--lg-ink);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  font: 500 11px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+.lg-tab svg {
+  width: var(--lg-icon-size);
+  height: var(--lg-icon-size);
+  display: block;
+}
+
+.lg-tab[aria-current="page"],
+.lg-tab[aria-selected="true"] {
+  color: var(--lg-ink);
+}
+
+.lg-lens {
+  position: absolute;
+  z-index: 1;
+  top: var(--lg-lens-inset);
+  bottom: var(--lg-lens-inset);
+  left: calc(var(--lg-tabbar-pad) - var(--lg-lens-extra) / 2);
+  width: calc((100% - 2 * var(--lg-tabbar-pad)) / var(--lg-n, 5) + var(--lg-lens-extra));
+  border-radius: 999px;
+  pointer-events: none;
+  transform: translateX(var(--lg-x, 0px));
+  will-change: transform;
+}
+
+.lg-lens-fill,
+.lg-lens-bubble {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.lg-lens-fill {
+  background: var(--lg-lens-bg);
+}
+
+.lg-lens-bubble {
+  opacity: 0;
+  background: radial-gradient(
+    120% 90% at 50% 0%,
+    rgba(255, 255, 255, 0.16),
+    rgba(255, 255, 255, 0) 60%
+  );
+  box-shadow:
+    inset 0 0 0 0.67px var(--lg-bubble-edge),
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.04),
+    var(--lg-bubble-shadow);
+}
+
+/* ============================================================================
+   Segmented Glass Control (pill track + sliding lens)
+   ============================================================================ */
+.lg-segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 999px;
+  background: var(--lg-seg-track);
+  border: 0.5px solid var(--lg-card-border);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+  box-sizing: border-box;
+}
+
+.lg-segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.lg-seg-lens {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: var(--lg-seg-w, 0px);
+  transform: translateX(var(--lg-seg-x, 0px));
+  border-radius: 999px;
+  background: var(--lg-seg-active);
+  box-shadow: var(--lg-seg-active-shadow);
+  pointer-events: none;
+  transition: transform 0.24s cubic-bezier(0.32, 0.72, 0, 1), width 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.lg-seg-tab {
+  position: relative;
+  z-index: 1;
+  height: 34px;
+  padding: 0 14px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--lg-ink-muted);
+  font: 500 13.5px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.16s ease, transform 0.12s ease;
+}
+
+.lg-seg-tab:hover,
+.lg-seg-tab[aria-selected="true"] {
+  color: var(--lg-ink);
+}
+
+.lg-seg-tab:active {
+  transform: scale(0.97);
+}
+
+/* ============================================================================
+   Top & Bottom Edge Scroll Fades
+   ============================================================================ */
+.lg-fade-top {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--lg-fade-top-height);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.lg-fade-top::before,
+.lg-fade-top::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.lg-fade-top::before {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 52px, transparent 104px);
+  mask-image: linear-gradient(to bottom, #000 0, #000 52px, transparent 104px);
+}
+
+.lg-fade-top::after {
+  background: linear-gradient(
+    to bottom,
+    var(--lg-bg) 0,
+    var(--lg-bg) 40px,
+    color-mix(in srgb, var(--lg-bg) 84%, transparent) 58px,
+    color-mix(in srgb, var(--lg-bg) 46%, transparent) 84px,
+    transparent 112px
+  );
+}
+
+.lg-fade-bottom {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--lg-fade-bottom-height) + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  pointer-events: none;
+}
+
+.lg-fade-bottom::before,
+.lg-fade-bottom::after,
+.lg-fade-bottom > span {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.lg-fade-bottom::before {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  -webkit-mask-image: linear-gradient(to top, #000 0 19px, transparent 26px);
+  mask-image: linear-gradient(to top, #000 0 19px, transparent 26px);
+}
+
+.lg-fade-bottom > span {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to top, #000 0 6px, transparent 14px);
+  mask-image: linear-gradient(to top, #000 0 6px, transparent 14px);
+}
+
+.lg-fade-bottom::after {
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--lg-bg) 48%, transparent) 0,
+    color-mix(in srgb, var(--lg-bg) 38%, transparent) 6px,
+    color-mix(in srgb, var(--lg-bg) 16%, transparent) 16px,
+    transparent 28px
+  );
+}
+
+/* ============================================================================
+   Accessibility & Legacy Browser Fallbacks
+   ============================================================================ */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lg-glass,
+  .lg-card-blur {
+    background-color: var(--lg-solid);
+  }
+  .lg-fade-top::before,
+  .lg-fade-bottom::before,
+  .lg-fade-bottom > span {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-glass,
+  .lg-card-blur {
+    background-color: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .lg-glass,
+  .lg-card {
+    background-color: var(--lg-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--lg-ink) 50%, transparent);
+  }
+  .lg-lens-fill {
+    background: color-mix(in srgb, var(--lg-ink) 18%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-btn:active,
+  .lg-seg-tab:active {
+    transform: none;
+  }
+  .lg-seg-lens {
+    transition: none;
+  }
+}

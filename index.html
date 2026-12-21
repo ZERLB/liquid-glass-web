@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Liquid Glass Web — iOS 26 Glass UI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%230064d4'/%3E%3Ccircle cx='32' cy='32' r='16' fill='rgba(255,255,255,0.28)' stroke='%23fff' stroke-width='2.5'/%3E%3C/svg%3E">
+  <meta name="description" content="Zero-dependency CSS and Web Animations library reproducing iOS 26 Liquid Glass tab bars, travelling lens, specular highlights, and segmented controls.">
+  <link rel="stylesheet" href="./dist/liquid-glass.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+    }
+    body {
+      background-color: var(--lg-bg);
+      color: var(--lg-ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Optional vivid backgrounds so glass refraction & rim highlights stand out */
+    body.bg-mesh {
+      background-image:
+        radial-gradient(at 14% 12%, rgba(56, 189, 248, 0.42) 0, transparent 52%),
+        radial-gradient(at 86% 18%, rgba(168, 85, 247, 0.36) 0, transparent 48%),
+        radial-gradient(at 78% 78%, rgba(249, 115, 22, 0.34) 0, transparent 50%),
+        radial-gradient(at 18% 86%, rgba(16, 185, 129, 0.32) 0, transparent 50%);
+      background-attachment: fixed;
+    }
+    body.bg-photo {
+      background-image:
+        linear-gradient(135deg, rgba(14, 165, 233, 0.35), rgba(244, 63, 94, 0.32)),
+        repeating-linear-gradient(
+          -24deg,
+          rgba(59, 130, 246, 0.26) 0 42px,
+          rgba(236, 72, 153, 0.24) 42px 84px,
+          rgba(245, 158, 11, 0.22) 84px 126px,
+          rgba(16, 185, 129, 0.24) 126px 168px
+        );
+      background-attachment: fixed;
+    }
+
+    /* Floating top controls */
+    .topbar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top, 0px));
+      left: 0;
+      right: 0;
+      z-index: 30;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+    .topbar-inner {
+      max-width: 880px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .topbar-inner > * {
+      pointer-events: auto;
+    }
+    .topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Main responsive layout */
+    .page {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 84px 16px 172px;
+    }
+
+    .hero {
+      margin-bottom: 20px;
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: clamp(26px, 4vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--lg-ink-muted);
+      font-size: 15px;
+      line-height: 1.5;
+      max-width: 62ch;
+    }
+
+    /* Control panel card */
+    .controls-card {
+      padding: 18px;
+      margin-bottom: 20px;
+      display: grid;
+      gap: 16px;
+    }
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .control-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--lg-ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 210px;
+    }
+    .slider-wrap input[type="range"] {
+      flex: 1;
+      accent-color: var(--lg-accent);
+      cursor: pointer;
+    }
+    .slider-val {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      min-width: 36px;
+      text-align: right;
+      color: var(--lg-ink-muted);
+    }
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 14px;
+    }
+    .toggles label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggles input {
+      accent-color: var(--lg-accent);
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+    }
+
+    /* Active view banner */
+    .tab-status {
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .tab-status strong {
+      font-size: 15px;
+    }
+    .tab-status span {
+      font-size: 13px;
+      color: var(--lg-ink-muted);
+    }
+
+    /* Sample content grid passing behind the glass */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    @media (min-width: 680px) {
+      .cards-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .sample-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sample-card h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+    .sample-card p {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--lg-ink-muted);
+    }
+    .swatch-strip {
+      height: 76px;
+      border-radius: 12px;
+      display: flex;
+      align-items: flex-end;
+      padding: 10px 12px;
+      color: #fff;
+      font-weight: 600;
+      font-size: 13px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Floating glass composer positioned harmoniously above the floating tabbar */
+    .composer-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(max(var(--lg-tabbar-margin), calc(env(safe-area-inset-bottom, 0px) - 8px)) + var(--lg-tabbar-height) + 10px);
+      margin-inline: auto;
+      width: min(calc(100% - 2 * var(--lg-tabbar-margin)), var(--lg-tabbar-max-width));
+      z-index: 29;
+    }
+    .composer-dock svg {
+      width: 22px;
+      height: 22px;
+      flex: none;
+    }
+    .composer-send {
+      border: 0;
+      background: none;
+      color: var(--lg-accent);
+      cursor: pointer;
+      padding: 4px;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+    }
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body class="bg-mesh">
+  <div id="fade-top" class="lg-fade-top"></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-group">
+        <button id="btn-reset" class="lg-glass lg-btn" type="button" aria-label="Reset demo" title="Reset demo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <div class="lg-glass lg-pill" id="pill-badge">Liquid Glass</div>
+      </div>
+
+      <div class="topbar-group">
+        <button id="btn-quick-theme" class="lg-glass lg-btn" type="button" aria-label="Toggle light or dark mode" title="Toggle light or dark mode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <a class="lg-glass lg-btn lg-btn-pill" href="https://github.com/ZERLB/liquid-glass-web" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17 4.9 18 5.2 18 5.2c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5Z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <h1>Liquid Glass for the Web</h1>
+      <p>
+        Zero-dependency CSS and Web Animations engine inspired by iOS 26. Scroll the page and switch between
+        <strong>Clear</strong> (subpixel specular rim highlights) and <strong>Tinted</strong> (frosted high-readability glass).
+      </p>
+    </section>
+
+    <section class="lg-card lg-card-blur controls-card" aria-label="Interactive playground controls">
+      <div class="control-row">
+        <span class="control-label">Theme</span>
+        <div id="seg-theme" class="lg-segmented" role="tablist" aria-label="Color theme" data-index="0">
+          <span class="lg-seg-lens" aria-hidden="true"></span>
+          <button class="lg-seg-tab" type="button" role="tab">System</button>
+          <button class="lg-seg-tab" type="button" role="tab">Light</button>
+          <button class="lg-seg-tab" type="button" role="tab">Dark</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <span class="control-label">Material</span>
+        <div id="seg-variant" class="lg-segmented" role="tablist" aria-label="Glass material" data-index="0">
+          <span class="lg-seg-lens" aria-hidden="true"></span>
+          <button class="lg-seg-tab" type="button" role="tab">Clear (iOS 26)</button>
+          <button class="lg-seg-tab" type="button" role="tab">Tinted (Frosted)</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <span class="control-label">Backdrop</span>
+        <div id="seg-bg" class="lg-segmented" role="tablist" aria-label="Background style" data-index="0">
+          <span class="lg-seg-lens" aria-hidden="true"></span>
+          <button class="lg-seg-tab" type="button" role="tab">Mesh</button>
+          <button class="lg-seg-tab" type="button" role="tab">Stripes</button>
+          <button class="lg-seg-tab" type="button" role="tab">Solid</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <span class="control-label">Tinted Opacity</span>
+        <div class="slider-wrap">
+          <input id="tint-slider" type="range" min="0.2" max="0.92" step="0.02" value="0.72" aria-label="Tinted glass opacity">
+          <span id="tint-value" class="slider-val">72%</span>
+        </div>
+      </div>
+
+      <div class="toggles">
+        <label><input id="toggle-fade-top" type="checkbox" checked> Top edge blur</label>
+        <label><input id="toggle-fade-bottom" type="checkbox" checked> Bottom edge blur</label>
+      </div>
+    </section>
+
+    <section class="lg-card tab-status" aria-live="polite">
+      <div>
+        <strong id="active-tab-title">Explore</strong>
+        <div id="active-tab-desc" style="font-size:13px; color:var(--lg-ink-muted); margin-top:2px;">
+          Click any tab below — the lens inflates into a glass droplet as it travels.
+        </div>
+      </div>
+      <span id="active-tab-pill" class="lg-glass lg-pill">Tab 1 / 5</span>
+    </section>
+
+    <section class="cards-grid" id="cards-stream">
+      <article class="lg-card sample-card">
+        <div class="swatch-strip" style="background: linear-gradient(135deg, #2563eb, #7c3aed);">Specular Rim Light</div>
+        <h2>1-Pixel Physical Hairlines</h2>
+        <p>Automatically adapts hairline thickness across 1x, 2x Retina, and 3x mobile displays using CSS resolution media queries.</p>
+      </article>
+
+      <article class="lg-card sample-card">
+        <div class="swatch-strip" style="background: linear-gradient(135deg, #ec4899, #f97316);">Travelling Lens</div>
+        <h2>Smooth Mid-Flight Interruption</h2>
+        <p>Rapidly clicking tabs cancels prior Web Animations cleanly and redirects the droplet from its exact live pixel offset.</p>
+      </article>
+
+      <article class="lg-card sample-card">
+        <div class="swatch-strip" style="background: linear-gradient(135deg, #059669, #0ea5e9);">Dual Mode</div>
+        <h2>Clear &amp; Tinted Presets</h2>
+        <p>Switch between ultra-clear edge-lit glass and high-legibility frosted tinted glass with a single data attribute.</p>
+      </article>
+
+      <article class="lg-card sample-card">
+        <div class="swatch-strip" style="background: linear-gradient(135deg, #111827, #4f46e5);">Accessibility First</div>
+        <h2>Motion, Contrast &amp; Keyboard</h2>
+        <p>Supports Arrow keys, Home/End navigation, prefers-reduced-motion, prefers-contrast, and prefers-reduced-transparency.</p>
+      </article>
+
+      <article class="lg-card sample-card">
+        <div class="swatch-strip" style="background: linear-gradient(135deg, #f59e0b, #ef4444);">Scroll Behind Glass</div>
+        <h2>Top &amp; Bottom Progressive Fades</h2>
+        <p>Scroll down so these vivid cards pass right underneath the bottom composer bar, floating tab bar, and top edge blur.</p>
+      </article>
+
+      <article class="lg-card sample-card">
+        <div class="swatch-strip" style="background: linear-gradient(135deg, #14b8a6, #6366f1);">Zero Dependencies</div>
+        <h2>ESM, Global Script &amp; TypeScript</h2>
+        <p>Drop in a single CSS + JS file or import typed ES modules into React, Vue, Svelte, or plain HTML.</p>
+      </article>
+    </section>
+  </main>
+
+  <div class="composer-dock">
+    <form id="composer-form" class="lg-glass lg-input" autocomplete="off">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <input id="composer-input" type="text" placeholder="Try typing over colorful cards…" aria-label="Sample glass message input">
+      <button class="composer-send" type="submit" aria-label="Send sample message">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+      </button>
+    </form>
+  </div>
+
+  <nav id="main-tabbar" class="lg-glass lg-tabbar" role="tablist" aria-label="Primary navigation" data-index="0">
+    <span class="lg-lens" aria-hidden="true">
+      <span class="lg-lens-fill"></span>
+      <span class="lg-lens-bubble"></span>
+    </span>
+    <button class="lg-tab" type="button" role="tab" aria-label="Explore">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+    </button>
+    <button class="lg-tab" type="button" role="tab" aria-label="Feed">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg>
+    </button>
+    <button class="lg-tab" type="button" role="tab" aria-label="Ideas">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-1.3A7 7 0 0 0 12 2Z"/></svg>
+    </button>
+    <button class="lg-tab" type="button" role="tab" aria-label="Tasks">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m9 12 2 2 4-4"/></svg>
+    </button>
+    <button class="lg-tab" type="button" role="tab" aria-label="Library">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+    </button>
+  </nav>
+
+  <div id="fade-bottom" class="lg-fade-bottom"><span></span></div>
+
+  <script type="module">
+    import { initTabBar, initSegmented, setTheme, setVariant } from './dist/liquid-glass.mjs';
+
+    const TAB_META = [
+      { title: 'Explore', desc: 'Click any tab below — the lens inflates into a glass droplet as it travels.' },
+      { title: 'Feed', desc: 'Scroll the colorful cards underneath the composer and floating glass bar.' },
+      { title: 'Ideas', desc: 'Try switching to Tinted mode and dragging the opacity slider.' },
+      { title: 'Tasks', desc: 'Use Arrow Left/Right, Home, or End keys when focused on the tabs.' },
+      { title: 'Library', desc: 'Resize the browser window — the tabbar stays centered on desktop and full-width on mobile.' },
+    ];
+
+    const titleEl = document.getElementById('active-tab-title');
+    const descEl = document.getElementById('active-tab-desc');
+    const pillEl = document.getElementById('active-tab-pill');
+
+    const tabbar = initTabBar(document.getElementById('main-tabbar'), {
+      onChange(index) {
+        const meta = TAB_META[index] || TAB_META[0];
+        titleEl.textContent = meta.title;
+        descEl.textContent = meta.desc;
+        pillEl.textContent = `Tab ${index + 1} / ${TAB_META.length}`;
+      },
+    });
+
+    const themeMap = ['system', 'light', 'dark'];
+    const segTheme = initSegmented(document.getElementById('seg-theme'), {
+      onChange(idx) {
+        setTheme(themeMap[idx]);
+      },
+    });
+
+    const variantMap = ['clear', 'tinted'];
+    const segVariant = initSegmented(document.getElementById('seg-variant'), {
+      onChange(idx) {
+        setVariant(variantMap[idx]);
+      },
+    });
+
+    const bgClasses = ['bg-mesh', 'bg-photo', ''];
+    const segBg = initSegmented(document.getElementById('seg-bg'), {
+      onChange(idx) {
+        document.body.classList.remove('bg-mesh', 'bg-photo');
+        if (bgClasses[idx]) document.body.classList.add(bgClasses[idx]);
+      },
+    });
+
+    const slider = document.getElementById('tint-slider');
+    const sliderVal = document.getElementById('tint-value');
+    slider.addEventListener('input', () => {
+      document.documentElement.style.setProperty('--lg-tint-opacity', slider.value);
+      sliderVal.textContent = `${Math.round(Number(slider.value) * 100)}%`;
+      if (document.documentElement.dataset.lgVariant !== 'tinted') {
+        segVariant.setIndex(1);
+      }
+    });
+
+    const fadeTop = document.getElementById('fade-top');
+    const fadeBottom = document.getElementById('fade-bottom');
+    document.getElementById('toggle-fade-top').addEventListener('change', (e) => {
+      fadeTop.classList.toggle('hidden', !e.target.checked);
+    });
+    document.getElementById('toggle-fade-bottom').addEventListener('change', (e) => {
+      fadeBottom.classList.toggle('hidden', !e.target.checked);
+    });
+
+    document.getElementById('btn-quick-theme').addEventListener('click', () => {
+      const current = document.documentElement.dataset.lgTheme;
+      const isDark = current === 'dark' || (!current && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      segTheme.setIndex(isDark ? 1 : 2);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      segTheme.setIndex(0);
+      segVariant.setIndex(0);
+      segBg.setIndex(0);
+      tabbar.moveTo(0);
+      slider.value = '0.72';
+      sliderVal.textContent = '72%';
+      document.documentElement.style.removeProperty('--lg-tint-opacity');
+    });
+
+    document.getElementById('composer-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('composer-input');
+      const text = input.value.trim();
+      if (text) {
+        document.getElementById('pill-badge').textContent = text.slice(0, 24);
+        input.value = '';
+      }
+    });
+
+    // Support URL params (?theme=dark&variant=tinted&bg=photo) for quick deep-links & automated screenshots
+    const params = new URLSearchParams(location.search);
+    const qTheme = params.get('theme');
+    if (qTheme === 'light') segTheme.setIndex(1);
+    else if (qTheme === 'dark') segTheme.setIndex(2);
+    if (params.get('variant') === 'tinted') segVariant.setIndex(1);
+    if (params.get('bg') === 'photo') segBg.setIndex(1);
+    else if (params.get('bg') === 'solid') segBg.setIndex(2);
+  </script>
+</body>
+</html>
