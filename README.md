@@ -153,7 +153,9 @@ Variables you set in your own `:root` win in light and in dark:
 
 [examples/react-example.tsx](./examples/react-example.tsx) is a typed component that you can copy. It works in Strict Mode.
 
-## Limits
+## Browsers and limits
+
+Checked in Chrome 160 and in Safari 27.2 on an iPhone simulator. Firefox has not been tested.
 
 The edges do not bend light the way iOS does: browsers have no standard way to do that yet.
 
