@@ -23,8 +23,10 @@ From a CDN, with no build step:
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install github:ZERLB/liquid-glass-web#v1.1.0
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.1.0
 ```
+
+npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
 
 ```js
 import { initTabBar } from 'liquid-glass-web';
