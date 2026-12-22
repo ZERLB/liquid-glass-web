@@ -1,0 +1,52 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chrome:
+    name: Build, types and Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: dist/ matches src/
+        run: |
+          npm run build
+          git add --intent-to-add dist
+          git diff --exit-code -- dist
+      - run: npm run test:types
+      - run: google-chrome --version
+      - run: npm test
+
+  firefox:
+    name: Firefox
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: firefox --version
+      - run: npm test
+        env:
+          BROWSER: firefox
+          FIREFOX_PATH: /usr/bin/firefox

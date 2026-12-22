@@ -1,10 +1,12 @@
 # Liquid Glass Web
 
+[![Tests](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml)
+
 A tab bar with a glass lens that travels from tab to tab, a segmented control, and translucent buttons, labels and text fields, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
-![The tab bar and a text field over a painting](./demo/preview.jpg)
+![The glass lens travels from tab to tab over a painting, then a segmented control switches the page to tinted glass and to the dark theme](./demo/demo.webp)
 
 ## Install
 
@@ -18,7 +20,7 @@ From a CDN, with no build step:
 </script>
 ```
 
-With npm, from GitHub (it is not on the npm registry):
+With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
 npm install github:ZERLB/liquid-glass-web#v1.1.0
@@ -168,6 +170,8 @@ npm run test:types
 BROWSER=firefox FIREFOX_PATH=/path/to/firefox npm test
 npm run build       # after a change in src/
 ```
+
+To report a bug or send a change, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## En español
 
