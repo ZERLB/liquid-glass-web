@@ -155,7 +155,7 @@ Variables you set in your own `:root` win in light and in dark:
 
 ## Browsers and limits
 
-Checked in Chrome 160 and in Safari 27.2 on an iPhone simulator. Firefox has not been tested.
+Checked in Chrome 160, in Firefox 162, and in Safari 27.2 on an iPhone simulator.
 
 The edges do not bend light the way iOS does: browsers have no standard way to do that yet.
 
@@ -165,6 +165,7 @@ The edges do not bend light the way iOS does: browsers have no standard way to d
 npm install
 npm test            # needs Chrome; CHROME_PATH points to another one
 npm run test:types
+BROWSER=firefox FIREFOX_PATH=/path/to/firefox npm test
 npm run build       # after a change in src/
 ```
 

@@ -1,4 +1,5 @@
-// Behaviour in a real Chrome. Uses the installed Chrome, or the one in CHROME_PATH.
+// Behaviour in a real browser: the installed Chrome, or the one in CHROME_PATH.
+// With BROWSER=firefox it is the Firefox in FIREFOX_PATH.
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,15 +11,21 @@ import puppeteer from 'puppeteer-core';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript' };
 const pages = new Map();
-const chrome = process.env.CHROME_PATH;
+const firefox = process.env.BROWSER === 'firefox';
+const executablePath = process.env[firefox ? 'FIREFOX_PATH' : 'CHROME_PATH'];
 
-const browser = await puppeteer
-  .launch({ ...(chrome ? { executablePath: chrome } : { channel: 'chrome' }), args: ['--no-sandbox'] })
-  .catch((error) => {
-    if (process.env.CI) throw error;
-    console.log(`Browser tests skipped: ${error.message.split('\n')[0]}. Set CHROME_PATH to run them.`);
-    return null;
-  });
+const launch = (extraPrefsFirefox) =>
+  puppeteer.launch(
+    firefox
+      ? { browser: 'firefox', executablePath, extraPrefsFirefox }
+      : { ...(executablePath ? { executablePath } : { channel: 'chrome' }), args: ['--no-sandbox'] }
+  );
+
+const browser = await launch().catch((error) => {
+  if (process.env.CI) throw error;
+  console.log(`Browser tests skipped: ${error.message.split('\n')[0]}. Set ${firefox ? 'FIREFOX_PATH' : 'CHROME_PATH'} to run them.`);
+  return null;
+});
 
 const server = http.createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://localhost');
@@ -27,6 +34,14 @@ const server = http.createServer((request, response) => {
   if (!file.startsWith(path.join(root, 'dist')) || !fs.existsSync(file)) return response.writeHead(404).end();
   response.setHeader('content-type', types[path.extname(file)] || 'text/plain').end(fs.readFileSync(file));
 });
+
+/** Chrome fakes a media feature in the page. Firefox has to start with the setting on. */
+const firefoxPrefs = {
+  'prefers-color-scheme: light': { 'layout.css.prefers-color-scheme.content-override': 1 },
+  'prefers-color-scheme: dark': { 'layout.css.prefers-color-scheme.content-override': 0 },
+  'prefers-reduced-motion: reduce': { 'ui.prefersReducedMotion': 1 },
+  'forced-colors: active': { 'browser.display.document_color_use': 2 },
+};
 
 const icon = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
 const button = (attributes = '', label = '') =>
@@ -43,10 +58,16 @@ const segmented = (labels, attributes = '') => `
   </div>`;
 
 /** Open a page with the library loaded as `LG`. `setup` runs in the page with `seen`, a list for onChange. */
-async function open(body, { setup = '', css = '', html = 'lang="en"', width = 390, media = {} } = {}) {
-  const page = await browser.newPage();
+async function open(body, { setup = '', css = '', html = 'lang="en"', width = 390, media = '' } = {}) {
+  const own = firefox && media ? await launch(firefoxPrefs[media]) : browser;
+  const page = await own.newPage();
+  if (own !== browser) page.once('close', () => own.close());
   await page.setViewport({ width, height: 800 });
-  await page.emulateMediaFeatures(Object.entries(media).map(([name, value]) => ({ name, value })));
+  if (media) {
+    const [name, value] = media.split(': ');
+    if (!firefox) await page.emulateMediaFeatures([{ name, value }]);
+    assert.ok(await page.evaluate((query) => matchMedia(query).matches, `(${media})`), `${media} is on`);
+  }
   const url = `/page-${pages.size}`;
   pages.set(url, `<!doctype html><html ${html}><meta charset="utf-8"><meta name="viewport" content="width=device-width">
     <link rel="stylesheet" href="/dist/liquid-glass.css"><style>${css}</style><body>${body}
@@ -75,7 +96,7 @@ const lensError = (page) =>
     return Math.abs(middle(get('bar').querySelector('.lg-lens')) - middle(active));
   });
 
-describe('in Chrome', { skip: !browser, concurrency: 6 }, () => {
+describe(`in ${firefox ? 'Firefox' : 'Chrome'}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, () => {
   before(() => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)));
   after(async () => {
     await browser?.close();
@@ -194,7 +215,7 @@ describe('in Chrome', { skip: !browser, concurrency: 6 }, () => {
   it('with reduced motion the lens does not travel', async () => {
     const page = await open(bar([button(), button(), button()]), {
       setup: startBar,
-      media: { 'prefers-reduced-motion': 'reduce' },
+      media: 'prefers-reduced-motion: reduce',
     });
     const properties = await page.evaluate(() =>
       control.moveTo(2).flatMap((animation) => animation.effect.getKeyframes().flatMap((frame) => Object.keys(frame)))
@@ -279,22 +300,24 @@ describe('in Chrome', { skip: !browser, concurrency: 6 }, () => {
         `<div style="height:3000px"></div>${segmented(['First long option', 'Second long option', 'Third long option', 'Last'])}<div style="height:3000px"></div>`,
         { html, setup: startTrack, width: 320 }
       );
-      const visible = () =>
-        page.evaluate(() => {
-          const track = get('track').getBoundingClientRect();
-          const active = get('track').querySelector('[aria-checked="true"]').getBoundingClientRect();
-          return active.left >= track.left - 1 && active.right <= track.right + 1;
-        });
-      assert.ok(await visible());
-      for (const i of [3, 0, 2]) {
-        await page.evaluate((to) => control.setIndex(to), i);
-        await page.waitForFunction(() => {
-          const track = get('track').getBoundingClientRect();
-          const active = get('track').querySelector('[aria-checked="true"]').getBoundingClientRect();
-          return active.left >= track.left - 1 && active.right <= track.right + 1;
-        });
+      // Far from the control first, then with it on screen: Firefox holds a smooth scroll until the element is visible.
+      for (const top of [0, 2800]) {
+        await page.evaluate((y) => scrollTo(0, y), top);
+        for (const i of [3, 0, 2]) {
+          await page.evaluate((to) => {
+            control.setIndex(to);
+            return new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+          }, i);
+          if (top > 0) {
+            await page.waitForFunction(() => {
+              const track = get('track').getBoundingClientRect();
+              const active = get('track').querySelector('[aria-checked="true"]').getBoundingClientRect();
+              return active.left >= track.left - 1 && active.right <= track.right + 1;
+            }, { timeout: 5000 });
+          }
+          assert.equal(await page.evaluate(() => scrollY), top);
+        }
       }
-      assert.equal(await page.evaluate(() => scrollY), 0);
       await page.close();
     });
   }
@@ -311,7 +334,7 @@ describe('in Chrome', { skip: !browser, concurrency: 6 }, () => {
     it(`tokens set by the page win in ${scheme}, and color-scheme stays with the page`, async () => {
       const page = await open('<p>Text</p>', {
         css: ':root { --lg-accent: rgb(1, 2, 3) }',
-        media: { 'prefers-color-scheme': scheme },
+        media: `prefers-color-scheme: ${scheme}`,
       });
       const read = () =>
         page.evaluate(() => {
@@ -336,7 +359,7 @@ describe('in Chrome', { skip: !browser, concurrency: 6 }, () => {
   });
 
   it('the active item is outlined in Windows contrast themes', async () => {
-    const page = await open(bar([button(), button()]) + segmented(['One', 'Two']), { media: { 'forced-colors': 'active' } });
+    const page = await open(bar([button(), button()]) + segmented(['One', 'Two']), { media: 'forced-colors: active' });
     const borders = await page.$$eval('.lg-lens-fill, .lg-seg-lens', (els) => els.map((el) => getComputedStyle(el).borderTopWidth));
     assert.deepEqual(borders, ['2px', '2px']);
     await page.close();
