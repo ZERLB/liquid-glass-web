@@ -1,48 +1,62 @@
 {
   "name": "liquid-glass-web",
-  "version": "1.0.0",
-  "description": "Zero-dependency CSS and Web Animations library reproducing iOS 26 Liquid Glass tab bars, specular rim highlights, and segmented controls.",
-  "type": "module",
-  "main": "./dist/liquid-glass.global.js",
-  "module": "./dist/liquid-glass.mjs",
-  "types": "./dist/liquid-glass.d.ts",
-  "style": "./dist/liquid-glass.css",
-  "exports": {
-    ".": {
-      "types": "./dist/liquid-glass.d.ts",
-      "import": "./dist/liquid-glass.mjs",
-      "default": "./dist/liquid-glass.mjs"
-    },
-    "./css": "./dist/liquid-glass.css",
-    "./global": "./dist/liquid-glass.global.js"
-  },
-  "files": [
-    "dist",
-    "src",
-    "README.md",
-    "LICENSE"
-  ],
-  "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs && node --test tests/*.test.mjs"
-  },
+  "version": "1.1.0",
+  "description": "Tab bar with a travelling glass lens, segmented control and translucent surfaces for the web, inspired by iOS 26 Liquid Glass. Plain CSS and JavaScript, no dependencies.",
   "keywords": [
     "liquid-glass",
     "ios-26",
     "glassmorphism",
     "css",
-    "tabbar",
+    "tab-bar",
     "segmented-control",
     "web-animations",
+    "accessibility",
     "ui"
   ],
-  "author": "Luis Antonio Rosas Gómez",
-  "license": "MIT",
+  "homepage": "https://zerlb.github.io/liquid-glass-web/",
+  "bugs": "https://github.com/ZERLB/liquid-glass-web/issues",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ZERLB/liquid-glass-web.git"
+    "url": "git+https://github.com/ZERLB/liquid-glass-web.git"
   },
-  "engines": {
-    "node": ">=18"
+  "license": "MIT",
+  "author": "Luis Antonio Rosas Gómez",
+  "type": "module",
+  "main": "./dist/liquid-glass.mjs",
+  "module": "./dist/liquid-glass.mjs",
+  "types": "./dist/liquid-glass.d.mts",
+  "style": "./dist/liquid-glass.css",
+  "unpkg": "./dist/liquid-glass.global.js",
+  "jsdelivr": "./dist/liquid-glass.global.js",
+  "exports": {
+    ".": {
+      "types": "./dist/liquid-glass.d.mts",
+      "default": "./dist/liquid-glass.mjs"
+    },
+    "./css": {
+      "types": "./dist/css.d.ts",
+      "default": "./dist/liquid-glass.css"
+    },
+    "./global": "./dist/liquid-glass.global.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/liquid-glass.css",
+    "./dist/liquid-glass.global.js"
+  ],
+  "files": [
+    "dist",
+    "src",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2"
   }
 }

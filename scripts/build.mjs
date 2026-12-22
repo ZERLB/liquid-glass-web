@@ -3,26 +3,34 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const srcDir = path.join(root, 'src');
-const distDir = path.join(root, 'dist');
+const src = (name) => path.join(root, 'src', name);
+const dist = (name) => path.join(root, 'dist', name);
 
-fs.mkdirSync(distDir, { recursive: true });
+fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 
-// Copy single-source CSS, ESM, and TypeScript declarations
-fs.copyFileSync(path.join(srcDir, 'liquid-glass.css'), path.join(distDir, 'liquid-glass.css'));
-fs.copyFileSync(path.join(srcDir, 'liquid-glass.mjs'), path.join(distDir, 'liquid-glass.mjs'));
-fs.copyFileSync(path.join(srcDir, 'liquid-glass.d.ts'), path.join(distDir, 'liquid-glass.d.ts'));
+for (const name of ['liquid-glass.css', 'liquid-glass.mjs', 'liquid-glass.d.mts', 'css.d.ts']) {
+  fs.copyFileSync(src(name), dist(name));
+}
 
-// Generate global browser bundle (IIFE) from the exact same ESM source
-const esmSource = fs.readFileSync(path.join(srcDir, 'liquid-glass.mjs'), 'utf8');
-const stripped = esmSource
+// Classic <script> build: the same source without its exports, wrapped in a function.
+const source = fs
+  .readFileSync(src('liquid-glass.mjs'), 'utf8')
   .replace(/^export default LiquidGlass;\s*$/m, '')
-  .replace(/^export\s+(?=(?:function|const|let|var)\s)/gm, '');
-
-const globalBundle = `/* Generated from src/liquid-glass.mjs — do not edit directly */\n(function (globalScope) {\n  'use strict';\n${stripped
+  .replace(/^export\s+(?=(?:function|const|let|var)\s)/gm, '')
+  .trimEnd()
   .split('\n')
-  .map((line) => (line ? '  ' + line : ''))
-  .join('\n')}\n  globalScope.LiquidGlass = LiquidGlass;\n})(typeof window !== 'undefined' ? window : globalThis);\n`;
+  .map((line) => (line ? `  ${line}` : ''))
+  .join('\n');
 
-fs.writeFileSync(path.join(distDir, 'liquid-glass.global.js'), globalBundle);
-console.log('Built dist/liquid-glass.{css,mjs,global.js,d.ts}');
+fs.writeFileSync(
+  dist('liquid-glass.global.js'),
+  `/* Generated from src/liquid-glass.mjs. Do not edit. */
+(function (globalScope) {
+  'use strict';
+${source}
+
+  globalScope.LiquidGlass = LiquidGlass;
+})(typeof window !== 'undefined' ? window : globalThis);
+`
+);
+console.log('Built dist/');

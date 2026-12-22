@@ -1,117 +1,180 @@
 # Liquid Glass Web
 
-Zero-dependency CSS and Web Animations library inspired by iOS 26 **Liquid Glass**: ultra-clear specular edge highlights, a travelling glass lens tab bar, frosted tinted controls, segmented pills, and top/bottom edge scroll fades.
+A tab bar with a glass lens that travels from tab to tab, a segmented control, and translucent buttons, labels and text fields, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.
 
-## Features
+**[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
-- **Two Glass Variants:**
-  - **Clear (`default`):** minimal backdrop blur (`0.7px`) paired with multi-layer inset specular rim highlights and 1-physical-pixel hairlines that scale across `1x`, `2x`, and `3x` displays.
-  - **Tinted (`data-lg-variant="tinted"`):** higher-blur saturated frosted glass (`blur(22px) saturate(1.55)`) with adjustable `--lg-tint-opacity` for busy photo or video backdrops.
-- **Travelling Lens Tab Bar:** smoothly morphs into a glass droplet on tab changes, cancels prior animations cleanly on rapid clicks, and stays centered with a `max-width` on desktop.
-- **Segmented Glass Control:** sliding pill lens that adapts to variable-width tabs and horizontal overflow.
-- **Top & Bottom Scroll Fades:** progressive masked backdrop blur (`.lg-fade-top` and `.lg-fade-bottom`) so scrolling content softens cleanly beneath floating controls.
-- **Accessible & Resilient:** full `ArrowLeft` / `ArrowRight` / `Home` / `End` keyboard navigation, `prefers-reduced-motion`, `prefers-reduced-transparency`, `prefers-contrast: more`, and solid `@supports` fallbacks.
-- **Zero Runtime Dependencies:** ships as standard CSS, typed ES module (`.mjs` + `.d.ts`), and classic global `<script>` bundle.
+![The tab bar and a text field over a painting](./demo/preview.jpg)
 
-## Quick Start
+## Install
 
-### Option 1: Plain HTML
+From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="./dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.css">
 
-<nav id="tabs" class="lg-glass lg-tabbar" role="tablist" aria-label="Main navigation">
+<script type="module">
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.mjs';
+</script>
+```
+
+With npm, from GitHub (it is not on the npm registry):
+
+```bash
+npm install github:ZERLB/liquid-glass-web#v1.1.0
+```
+
+```js
+import { initTabBar } from 'liquid-glass-web';
+import 'liquid-glass-web/css';
+```
+
+Without modules, load `dist/liquid-glass.global.js` and use `window.LiquidGlass`.
+
+## Tab bar
+
+```html
+<div id="tabs" class="lg-glass lg-tabbar" role="tablist" aria-label="Sections">
   <span class="lg-lens" aria-hidden="true">
     <span class="lg-lens-fill"></span>
     <span class="lg-lens-bubble"></span>
   </span>
-  <button class="lg-tab" type="button" role="tab" aria-label="Explore">...</button>
-  <button class="lg-tab" type="button" role="tab" aria-label="Feed">...</button>
-  <button class="lg-tab" type="button" role="tab" aria-label="Library">...</button>
-</nav>
-
-<script type="module">
-  import { initTabBar } from './dist/liquid-glass.mjs';
-  const controller = initTabBar(document.getElementById('tabs'), {
-    onChange(index) {
-      console.log('Selected tab:', index);
-    },
-  });
-</script>
-```
-
-Or use the classic global bundle:
-
-```html
-<script src="./dist/liquid-glass.global.js"></script>
-<script>
-  window.LiquidGlass.initTabBar(document.getElementById('tabs'));
-</script>
-```
-
-### Option 2: Segmented Control
-
-```html
-<div id="mode" class="lg-segmented" role="tablist" aria-label="Glass mode">
-  <span class="lg-seg-lens" aria-hidden="true"></span>
-  <button class="lg-seg-tab" type="button" role="tab">Clear</button>
-  <button class="lg-seg-tab" type="button" role="tab">Tinted</button>
+  <button id="tab-home" class="lg-tab" type="button" role="tab" aria-selected="true">
+    <svg aria-hidden="true">…</svg>
+    <span>Home</span>
+  </button>
+  <button id="tab-library" class="lg-tab" type="button" role="tab" aria-selected="false">
+    <svg aria-hidden="true">…</svg>
+    <span>Library</span>
+  </button>
 </div>
 
-<script type="module">
-  import { initSegmented, setVariant } from './dist/liquid-glass.mjs';
-  initSegmented(document.getElementById('mode'), (index) => {
-    setVariant(index === 1 ? 'tinted' : 'clear');
-  });
-</script>
+<section role="tabpanel" aria-labelledby="tab-home">…</section>
+<section role="tabpanel" aria-labelledby="tab-library" hidden>…</section>
 ```
 
-See [examples/react-example.tsx](./examples/react-example.tsx) for a TypeScript React wrapper.
+```js
+const panels = document.querySelectorAll('[role="tabpanel"]');
 
-## Customization Tokens
+initTabBar(document.getElementById('tabs'), (index) => {
+  panels.forEach((panel, i) => (panel.hidden = i !== index));
+});
+```
 
-| CSS Variable | Default (Light) | Purpose |
+A tab with only an icon needs an `aria-label`.
+
+### Links between pages
+
+Use links inside a `<nav>`, without roles. The lens starts on the one marked as current.
+
+```html
+<nav id="nav" class="lg-glass lg-tabbar" aria-label="Main">
+  <span class="lg-lens" aria-hidden="true">
+    <span class="lg-lens-fill"></span>
+    <span class="lg-lens-bubble"></span>
+  </span>
+  <a class="lg-tab" href="/">Home</a>
+  <a class="lg-tab" href="/library" aria-current="page">Library</a>
+</nav>
+```
+
+### Options
+
+The second argument of `initTabBar` is the `onChange` function or an object:
+
+| Option | Default | What it does |
 | --- | --- | --- |
-| `--lg-bg` | `#fafafa` | Page background color used by scroll fades |
-| `--lg-ink` | `#111112` | Primary foreground text and icon color |
-| `--lg-ink-muted` | `#52525b` | Secondary text and placeholder color |
-| `--lg-tint-opacity` | `0.72` (`0.62` dark) | Surface opacity in `tinted` mode |
-| `--lg-tabbar-max-width` | `420px` | Maximum width of floating tab bar on desktop |
-| `--lg-tabbar-height` | `62px` | Floating tab bar height |
+| `onChange(index, item)` | none | Runs after the active tab changes |
+| `initialIndex` | the tab marked active in the HTML, or the first | Where the lens starts |
+| `duration` | `400` | Length of the trip, in milliseconds |
+| `bubbleWidthScale` | `1.18` | How wide the lens gets on the way |
+| `bubbleHeightScale` | `1.3` | How tall the lens gets on the way |
 
-Toggle theme or variant programmatically or via `<html>` attributes:
+It returns a controller:
+
+| Method | What it does |
+| --- | --- |
+| `moveTo(index)` | Moves the lens and calls `onChange` |
+| `setIndex(index)` | Changes the tab with no animation and without calling `onChange` |
+| `refresh()` | Measures again. Resizes and added or removed tabs are already followed |
+| `destroy()` | Removes listeners and observers |
+
+## Segmented control
+
+```html
+<div id="size" class="lg-segmented" role="radiogroup" aria-label="Size">
+  <span class="lg-seg-lens" aria-hidden="true"></span>
+  <button class="lg-seg-tab" type="button" role="radio" aria-checked="true">Small</button>
+  <button class="lg-seg-tab" type="button" role="radio" aria-checked="false">Large</button>
+</div>
+```
+
+```js
+import { initSegmented } from 'liquid-glass-web';
+
+initSegmented(document.getElementById('size'), (index) => console.log(index));
+```
+
+It accepts `initialIndex` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`.
+
+## Keyboard and screen readers
+
+| Item | State it keeps up to date | Keyboard |
+| --- | --- | --- |
+| `role="tab"` | `aria-selected` | One Tab stop. Left, Right, Home and End |
+| `role="radio"` | `aria-checked` | One Tab stop. The four arrows, Home and End |
+| Link | `aria-current="page"` | Every link is a Tab stop |
+| Segment without a role | `aria-pressed` | Every button is a Tab stop |
+
+Left and Right follow the reading direction. The styles also respond to reduced motion, reduced transparency, more contrast and Windows contrast themes, and use solid surfaces where `backdrop-filter` is missing.
+
+## Theme and material
 
 ```html
 <html data-lg-theme="dark" data-lg-variant="tinted">
 ```
 
-## Browser Testing Notes
+- **Theme:** follows the system. `data-lg-theme="light"` or `"dark"` fixes it, and so does `setTheme('light' | 'dark' | 'system')`. If your page only has a light design, set `light`, or the controls will turn dark on a dark system.
+- **Material:** clear glass by default, which suits icons and calm backgrounds. Over photos or with small labels, use `tinted`, on `<html>` or on one element. `setVariant('clear' | 'tinted')` changes the whole page.
 
-- Verified in headless Chromium across mobile (`375x812`, `440x956`) and desktop (`1280x800`) viewports, and in real iOS 27.2 Mobile Safari (`440x956` iPhone simulator) across light/clear and dark/tinted modes with zero horizontal overflow (`scrollWidth === innerWidth`).
-- True hardware refraction/chromatic dispersion at glass edges is not reproduced with standard CSS; this library focuses on specular rim highlights, contrast, and fluid lens motion.
+Variables you set in your own `:root` win in light and in dark:
 
-## Development & Tests
+| Variable | Light | Dark | Used for |
+| --- | --- | --- | --- |
+| `--lg-ink` | `#111112` | `#ffffff` | Text and icons |
+| `--lg-ink-muted` | `#52525b` | `#a1a2aa` | Secondary text |
+| `--lg-accent` | `#0064d4` | `#4b93ff` | Focus ring |
+| `--lg-bg` | `#fafafa` | `#0a0a0a` | Page color, for the scroll fades |
+| `--lg-tint-opacity` | `0.72` to `0.78` | `0.62` to `0.72` | Opacity of tinted glass, by component |
+| `--lg-tabbar-max-width` | `420px` | same | Width of the bar on large screens |
+| `--lg-tabbar-height` | `62px` | same | Height of the bar |
+
+## React
+
+[examples/react-example.tsx](./examples/react-example.tsx) is a typed component that you can copy. It works in Strict Mode.
+
+## Limits
+
+The edges do not bend light the way iOS does: browsers have no standard way to do that yet.
+
+## Development
 
 ```bash
-npm run build
-npm test
+npm install
+npm test            # needs Chrome; CHROME_PATH points to another one
+npm run test:types
+npm run build       # after a change in src/
 ```
 
-Open `index.html` over any static server (or GitHub Pages) to explore the interactive playground.
+## En español
 
----
+Barra de pestañas con una lente de vidrio que viaja de una a otra, control segmentado, botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
 
-<details>
-<summary><strong>🇲🇽 Resumen en español</strong></summary>
-
-Librería CSS + JavaScript sin dependencias inspirada en **Liquid Glass (iOS 26)**:
-
-- **Dos modos:** *Clear* (vidrio transparente con brillos especulares en los bordes de 1 píxel físico según pantalla) y *Tinted* (esmerilado de alta legibilidad ajustable con `--lg-tint-opacity`).
-- **Componentes listos:** barra flotante inferior con lupa que se convierte en gota al viajar, control segmentado deslizante, botones redondos/píldora, caja de entrada, tarjetas y difuminados progresivos superior e inferior.
-- **Accesible y responsiva:** soporta teclado (`ArrowLeft`, `ArrowRight`, `Home`, `End`), `prefers-reduced-motion`, `prefers-contrast: more`, `prefers-reduced-transparency` y ancho centrado en computadora.
-
-</details>
+- **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
+- **Vidrio claro o esmerilado:** el claro deja ver el fondo. Sobre fotos o con letras chicas conviene `data-lg-variant="tinted"`.
+- **Tema:** sigue al del sistema. Si tu página sólo tiene diseño claro, pon `data-lg-theme="light"`.
+- **Accesible:** funciona con teclado y lector de pantalla, de derecha a izquierda, y respeta los ajustes de movimiento, transparencia y contraste.
 
 ## License
 
-[MIT](./LICENSE) © 2026 Luis Antonio Rosas Gómez
+[MIT](./LICENSE) © 2026 Luis Antonio Rosas Gómez. Not affiliated with Apple. The paintings in the demo are in the public domain, from The Met's Open Access collection.

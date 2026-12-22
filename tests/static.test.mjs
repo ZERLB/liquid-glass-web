@@ -1,0 +1,58 @@
+// Checks that need no browser: build output, tokens and package entry points.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
+const css = read('src/liquid-glass.css');
+
+/** Declarations of the first rule that starts at `selector`, one per line and without indentation. */
+function declarations(selector) {
+  const start = css.indexOf(selector);
+  assert.notEqual(start, -1, `${selector} not found`);
+  const open = css.indexOf('{', start);
+  return css.slice(open + 1, css.indexOf('}', open)).trim().replace(/\s+/g, ' ');
+}
+
+test('dist holds the same files as src', () => {
+  for (const file of ['liquid-glass.css', 'liquid-glass.mjs', 'liquid-glass.d.mts', 'css.d.ts']) {
+    assert.equal(read(`dist/${file}`), read(`src/${file}`), `${file}: run npm run build`);
+  }
+});
+
+test('system dark and forced dark share every token', () => {
+  assert.equal(
+    declarations(':where(:root:not([data-lg-theme="light"])) {'),
+    declarations(':where(:root[data-lg-theme="dark"]) {')
+  );
+  const tinted = (selector) => declarations(selector + ' [data-lg-variant="tinted"],');
+  assert.equal(tinted(':root:not([data-lg-theme="light"])'), tinted(':root[data-lg-theme="dark"]'));
+});
+
+test('tokens carry no specificity, so a page can override them', () => {
+  const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
+  for (const [, selector, body] of rules) {
+    if (/--lg-(?:ink|tint|edge|filter|px)\b[^;]*:/.test(body.split(';').map((d) => d.split(':')[0] + ':').join(''))) {
+      assert.match(selector.trim(), /^:where\(/, `token set outside :where(): ${selector.trim()}`);
+    }
+  }
+});
+
+test('every package entry point exists', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const files = [pkg.main, pkg.module, pkg.types, pkg.style, pkg.unpkg, pkg.jsdelivr];
+  const collect = (entry) => (typeof entry === 'string' ? files.push(entry) : Object.values(entry).forEach(collect));
+  collect(pkg.exports);
+  for (const file of files) assert.ok(fs.existsSync(path.join(root, file)), `${file} is missing`);
+});
+
+test('the classic script exposes the same API as the module', async () => {
+  const sandbox = { window: {} };
+  vm.runInNewContext(read('dist/liquid-glass.global.js'), sandbox);
+  const { LiquidGlass } = await import('../dist/liquid-glass.mjs');
+  assert.deepEqual(Object.keys(sandbox.window.LiquidGlass), Object.keys(LiquidGlass));
+});

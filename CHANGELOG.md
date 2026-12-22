@@ -1,0 +1,33 @@
+# Changelog
+
+## 1.1.0 (2026-12-21)
+
+### Fixed
+
+- A page with a segmented control below the fold no longer scrolls down to it on load.
+- Alt+Left (Back) and other browser shortcuts work while a tab has the focus.
+- Right-to-left pages: the lens sits on the active tab and the arrow keys follow the reading direction.
+- Tabs that are hidden, disabled, added or removed later no longer leave the lens out of place or stop responding.
+- A move that interrupts another carries on from where the lens is, instead of jumping.
+- With reduced motion, the lens no longer travels.
+- `hidden` hides every component.
+- Variables set in `:root` by your page also apply in dark mode, and dark looks the same whether the system or `data-lg-theme` asks for it.
+- A page without a dark design no longer gets a dark canvas and dark scrollbars: `color-scheme` is only set when you choose a theme.
+- Starting a control twice replaces the first controller, so the new `onChange` is the one that runs.
+- The active item is visible in Windows contrast themes, and text fields show a focus ring.
+- TypeScript finds the types of the module and of the CSS import, and the React example compiles.
+
+### Changed
+
+- Links in a tab bar get `aria-current="page"` and stay in the Tab order. Tabs keep `aria-selected`, and radios get `aria-checked`.
+- `dist/liquid-glass.d.ts` is now `dist/liquid-glass.d.mts`.
+- `main` points to the ES module. The classic script is still at `dist/liquid-glass.global.js`.
+
+### Added
+
+- Tests in a real Chrome.
+- A new demo page.
+
+## 1.0.0 (2026-12-21)
+
+- First version.

@@ -1,49 +1,60 @@
-import { useEffect, useRef } from 'react';
-import { initTabBar, type TabBarController } from '../dist/liquid-glass.mjs';
-import '../dist/liquid-glass.css';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { initTabBar, type TabBarController } from 'liquid-glass-web';
+import 'liquid-glass-web/css';
 
-interface TabItem {
+interface Tab {
   id: string;
   label: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
 }
 
-export function LiquidTabBar({
-  tabs,
-  activeIndex,
-  onChange,
-}: {
-  tabs: TabItem[];
+interface Props {
+  tabs: Tab[];
   activeIndex: number;
   onChange: (index: number) => void;
-}) {
-  const navRef = useRef<HTMLElement>(null);
+}
+
+/** Each tab opens the element with id={`panel-${tab.id}`} and role="tabpanel". */
+export function LiquidTabBar({ tabs, activeIndex, onChange }: Props) {
+  const barRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<TabBarController | null>(null);
+  const onChangeRef = useRef(onChange);
+
+  // The bar starts once, so it reads the latest callback from here.
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  });
 
   useEffect(() => {
-    const controller = initTabBar(navRef.current, {
-      initialIndex: activeIndex,
-      onChange,
-    });
+    const controller = initTabBar(barRef.current, (index) => onChangeRef.current(index));
     controllerRef.current = controller;
     return () => controller.destroy();
   }, []);
 
+  // Follow changes that come from outside the bar.
   useEffect(() => {
     controllerRef.current?.moveTo(activeIndex);
   }, [activeIndex]);
 
   return (
-    <nav ref={navRef} className="lg-glass lg-tabbar" role="tablist" aria-label="Main navigation">
+    <div ref={barRef} className="lg-glass lg-tabbar" role="tablist" aria-label="Sections">
       <span className="lg-lens" aria-hidden="true">
         <span className="lg-lens-fill" />
         <span className="lg-lens-bubble" />
       </span>
-      {tabs.map((tab) => (
-        <button key={tab.id} type="button" role="tab" className="lg-tab" aria-label={tab.label}>
+      {tabs.map((tab, index) => (
+        <button
+          key={tab.id}
+          id={`tab-${tab.id}`}
+          type="button"
+          role="tab"
+          className="lg-tab"
+          aria-selected={index === activeIndex}
+        >
           {tab.icon}
+          <span>{tab.label}</span>
         </button>
       ))}
-    </nav>
+    </div>
   );
 }
