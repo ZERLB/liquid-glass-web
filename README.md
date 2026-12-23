@@ -2,28 +2,28 @@
 
 [![Tests](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml)
 
-A tab bar with a glass lens that travels from tab to tab and slides under a finger, a segmented control, and translucent buttons, labels and text fields, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
+A tab bar with a glass lens that travels from tab to tab, slides under a finger and makes room for the page while you scroll. With it, a segmented control, a switch, badges, and translucent buttons, labels and text fields, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
-![A finger slides the glass lens from tab to tab over a painting, then the page switches to tinted glass and to the dark theme, and the lens slides back](./demo/demo.webp)
+![A finger scrolls a gallery of paintings: the tab bar shrinks to one round button with the search field beside it, and comes back when the page goes up. Then the finger slides the glass lens to another tab, and slides the theme to dark and back](./demo/demo.webp)
 
 ## Install
 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.2.0
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.3.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -249,7 +249,7 @@ Variables you set in your own `:root` win in light and in dark:
 
 ## Browsers and limits
 
-Checked in Chrome 160, in Firefox 162, and in Safari 27.2 on an iPhone simulator.
+Checked in Chrome 160 and Firefox 162, and up to version 1.2.0 in Safari 27.2 on an iPhone simulator.
 
 Only browsers based on Chromium bend the light at the edges. Safari and Firefox do not draw SVG filters in `backdrop-filter`, so there the edges stay plain.
 
@@ -267,7 +267,7 @@ To report a bug or send a change, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## En español
 
-Barra de pestañas con una lente de vidrio que viaja de una a otra, control segmentado, botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
+Barra de pestañas con una lente de vidrio que viaja de una a otra, control segmentado, interruptor, globos de aviso, y botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
 
 - **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
 - **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. También en el control segmentado. Se apaga con `drag: false`.

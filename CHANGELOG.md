@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (2026-12-23)
 
 ### Added
 
@@ -12,7 +12,7 @@
 
 ### Changed
 
-- `refract()` draws a smaller map, and only when the height or the corners of an element change. A wider element costs nothing.
+- `refract()` draws a smaller map, and only when the height or the corners of an element change. A wider element keeps the same one.
 
 ### Fixed
 
