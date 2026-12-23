@@ -108,6 +108,8 @@ async function slide(page, path, release = true) {
   await page.mouse.move(...middles[first]);
   await page.mouse.down();
   for (const i of rest) await page.mouse.move(middles[i][0], middles[i][1] - 60, { steps: 8 });
+  // Firefox delivers the last movement with the next frame.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   if (release) await page.mouse.up();
 }
 
@@ -375,7 +377,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     );
     assert.equal(await page.evaluate(() => LG.canRefract()), !firefox);
     if (firefox) {
-      assert.equal(await page.$eval('#glass', (el) => el.style.length), 5);
+      assert.equal(await page.$eval('#glass', (el) => el.style.getPropertyValue('--lg-refraction')), '');
       assert.equal(await page.$('filter'), null);
       return page.close();
     }
@@ -467,7 +469,7 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
         const middle = (el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
         const lens = get('bar').querySelector('.lg-lens');
         const under = [...get('bar').querySelectorAll('.lg-tab')].findIndex((tab) => tab.matches('[data-lg-under]'));
-        return [under, Math.abs(middle(lens) - middle(get('bar').querySelectorAll('.lg-tab')[2])) < 2, new DOMMatrix(getComputedStyle(lens).transform).d];
+        return [under, Math.abs(middle(lens) - middle(get('bar').querySelectorAll('.lg-tab')[2])) < 2, Number(new DOMMatrix(getComputedStyle(lens).transform).d.toFixed(2))];
       });
       assert.deepEqual(held, [2, true, 1.3], 'the lens is a bubble under the finger');
       await page.mouse.up();
@@ -503,11 +505,13 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
   });
 
   it('a cancelled drag, or a click that the page keeps for itself, puts the lens back', async () => {
-    const page = await open(bar([button(), button(), button()]), { setup: startBar });
+    const page = await open(bar([button(), button(), button()]), {
+      setup: `${startBar} addEventListener('pointerdown', (e) => (window.pointer = e.pointerId));`,
+    });
     await slide(page, [0, 2], false);
     await page.evaluate(() => {
       const tab = get('bar').querySelector('.lg-tab');
-      tab.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, isPrimary: true }));
+      tab.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: pointer, isPrimary: true }));
     });
     await page.mouse.up();
     await settle(page);
