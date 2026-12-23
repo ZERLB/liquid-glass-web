@@ -215,6 +215,21 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  it('a link that opens a new tab, saves a file or calls a phone does not move the lens', async () => {
+    const links = ['href="#here" aria-current="page"', 'href="/other" target="_blank"', 'href="/file" download', 'href="tel:+525500000000"', 'href="/frame" target="frame"'];
+    const page = await open(bar(links.map((attributes) => `<a class="lg-tab" ${attributes}>${icon}</a>`), ''), {
+      setup: `${startBar} addEventListener('click', (e) => e.preventDefault());`,
+    });
+    for (const i of [1, 2, 3]) {
+      await page.click(`a:nth-of-type(${i + 1})`);
+      assert.equal(await index(page), 0, links[i]);
+    }
+    await page.click('a:nth-of-type(5)');
+    assert.equal(await index(page), 4, 'a link into a frame of this page is one of its tabs');
+    assert.deepEqual(await page.evaluate(() => seen), [4]);
+    await page.close();
+  });
+
   it('tabs added or removed later keep working', async () => {
     const page = await open(bar([button(), button(), button()]), { setup: startBar });
     await page.evaluate((html) => get('bar').insertAdjacentHTML('beforeend', html), button());

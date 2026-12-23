@@ -79,6 +79,17 @@ function markActive(items, active) {
   });
 }
 
+/** The click opens a new tab, saves a file or starts another app (tel:, mailto:), so this page stays where it is. */
+function opensElsewhere(item, event) {
+  if (!item.matches('a[href]')) return false;
+  return (
+    event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+    item.target === '_blank' ||
+    item.hasAttribute('download') ||
+    !['http:', 'https:', 'file:', 'javascript:'].includes(item.protocol)
+  );
+}
+
 /** The link loads another document in this window, instead of jumping inside this one. */
 function leavesPage(item) {
   return item.matches('a[href]') && item.href.split('#')[0] !== location.href.split('#')[0];
@@ -95,9 +106,7 @@ function bindControl(root, selector, { select, refresh, restore }) {
 
   const onClick = (event) => {
     const item = itemFrom(event);
-    if (!item || !isEnabled(item)) return;
-    // Ctrl, Cmd or Shift opens a link somewhere else, so this page stays where it is.
-    if (item.matches('a') && (event.ctrlKey || event.metaKey || event.shiftKey)) return;
+    if (!item || !isEnabled(item) || opensElsewhere(item, event)) return;
     const from = currentIndex(root);
     select(itemsOf(root, selector).indexOf(item));
     // A router that handles the link itself cancels the click after this, so that is checked on the way back.
