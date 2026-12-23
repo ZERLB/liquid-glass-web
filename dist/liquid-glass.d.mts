@@ -13,6 +13,8 @@ export interface TabBarOptions {
   bubbleWidthScale?: number;
   /** How tall the lens gets on the way. Default: 1.3. */
   bubbleHeightScale?: number;
+  /** Let people press and slide the lens from tab to tab. Default: true. */
+  drag?: boolean;
   onChange?: ChangeHandler;
 }
 
@@ -42,6 +44,20 @@ export interface SegmentedController {
   destroy(): void;
 }
 
+export interface RefractionOptions {
+  /** How far from the edge the light starts to bend, in pixels. Default: 12. */
+  depth?: number;
+  /** How far the picture moves right at the edge, in pixels. Default: 24. */
+  strength?: number;
+}
+
+export interface RefractionController {
+  /** Measure again. Resizes are already followed on their own. */
+  refresh(): void;
+  /** Go back to plain glass and remove the filter. */
+  destroy(): void;
+}
+
 export const DURATION: number;
 
 export function setTabBarIndex(bar: HTMLElement | null, index: number): number;
@@ -55,6 +71,11 @@ export function initTabBar(bar: HTMLElement | null, options?: TabBarOptions | Ch
 export function setSegmentedIndex(track: HTMLElement | null, index: number): number;
 export function initSegmented(track: HTMLElement | null, options?: SegmentedOptions | ChangeHandler): SegmentedController;
 
+/** True where the browser can bend the light at the edges: Chrome, Edge and others based on Chromium, on https. */
+export function canRefract(): boolean;
+/** Bend the light at the edges of a `.lg-glass` element. Does nothing where `canRefract()` is false. */
+export function refract(el: HTMLElement | null, options?: RefractionOptions): RefractionController;
+
 export function setTheme(theme: GlassTheme): void;
 export function setVariant(variant: GlassVariant): void;
 
@@ -65,6 +86,8 @@ export const LiquidGlass: {
   setTabBarIndex: typeof setTabBarIndex;
   initSegmented: typeof initSegmented;
   setSegmentedIndex: typeof setSegmentedIndex;
+  canRefract: typeof canRefract;
+  refract: typeof refract;
   setTheme: typeof setTheme;
   setVariant: typeof setVariant;
 };

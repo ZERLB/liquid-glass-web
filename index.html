@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Liquid Glass Web: a glass tab bar for the web</title>
-  <meta name="description" content="A tab bar with a travelling glass lens, a segmented control and translucent buttons, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.">
+  <meta name="description" content="A tab bar with a glass lens that travels and that you can slide, a segmented control and translucent buttons, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.">
   <link rel="canonical" href="https://zerlb.github.io/liquid-glass-web/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://zerlb.github.io/liquid-glass-web/">
   <meta property="og:title" content="Liquid Glass Web">
-  <meta property="og:description" content="A tab bar with a travelling glass lens, a segmented control and translucent buttons. Plain CSS and JavaScript, no dependencies.">
+  <meta property="og:description" content="A tab bar with a glass lens that travels and that you can slide, a segmented control and translucent buttons. Plain CSS and JavaScript, no dependencies.">
   <meta property="og:image" content="https://zerlb.github.io/liquid-glass-web/demo/preview.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect y='16' width='64' height='32' rx='16' fill='%23111112'/%3E%3Crect x='5' y='21' width='28' height='22' rx='11' fill='%23fafafa'/%3E%3C/svg%3E">
@@ -31,6 +31,7 @@
       text-size-adjust: 100%;
     }
     main { max-width: 912px; margin-inline: auto; padding: 112px 16px 190px; }
+    section { scroll-margin-top: 112px; } /* a link to #code stops with its title below the header */
     a { color: inherit; text-underline-offset: 3px; }
     main a:focus-visible, pre:focus-visible, input[type="range"]:focus-visible {
       outline: 2px solid var(--lg-accent);
@@ -57,7 +58,7 @@
     .top > * { margin: 0; pointer-events: auto; }
 
     figure { margin: 30px 0 0; }
-    figure img { display: block; width: 100%; height: auto; }
+    figure img { display: block; width: 100%; height: auto; background: var(--tone); }
     figcaption { padding-top: 10px; font-size: 15px; color: var(--lg-ink-muted); }
     cite { display: block; font-size: 19px; color: var(--lg-ink); }
     @media (max-width: 599px) {
@@ -71,11 +72,12 @@
       justify-content: space-between;
       gap: 10px 20px;
       padding-block: 14px;
-      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
     }
-    .row:last-of-type { border-bottom: 1px solid var(--line); }
-    .range { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
-    .range input { width: min(220px, 52vw); accent-color: var(--lg-accent); }
+    p + .row { border-top: 1px solid var(--line); }
+    .row[hidden] { display: none; }
+    .range { display: flex; align-items: center; flex: 1 1 190px; gap: 12px; max-width: 270px; margin-inline-start: auto; }
+    .range input { flex: 1; min-width: 0; accent-color: var(--lg-accent); }
     output { min-width: 4ch; text-align: end; font-variant-numeric: tabular-nums; }
 
     .stage { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 36px 20px; }
@@ -87,6 +89,19 @@
     dd { margin: 0; color: var(--lg-ink-muted); }
     code { font: 400 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
     pre { margin: 0; padding: 14px 0; overflow-x: auto; border-block: 1px solid var(--line); }
+    .code-head { display: flex; align-items: center; gap: 12px; margin: 44px 0 10px; }
+    .code-head h3 { margin: 0; }
+    .code-head [role="status"] { order: 1; margin-inline-start: auto; font-size: 15px; color: var(--lg-ink-muted); }
+    .code-head button { order: 2; }
+    .code-head svg { width: 18px; height: 18px; }
+    .code-head [data-copied] .sheets, .code-head button:not([data-copied]) .check { display: none; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+    /* Over text, a taller and stronger fade keeps the labels of the bar readable. */
+    :root:has(#gallery[hidden]) {
+      --lg-fade-bottom-height: 116px;
+      --lg-fade-bottom-opacity: 1;
+    }
 
     /* Sits right above the tab bar */
     .dock {
@@ -111,31 +126,31 @@
   <main>
     <section id="gallery" role="tabpanel" aria-labelledby="tab-gallery" tabindex="0">
       <h2>Glass over paintings</h2>
-      <p class="quiet">Scroll and watch the paintings pass behind the bar, then move between its tabs.</p>
+      <p class="quiet">Scroll and watch the paintings pass behind the bar. Choose a tab, or press the lens and slide it.</p>
       <p id="count" class="quiet" role="status">6 paintings</p>
 
       <figure>
-        <img src="./demo/harvesters-1200.avif" srcset="./demo/harvesters-800.avif 800w, ./demo/harvesters-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="880" fetchpriority="high" alt="Farm workers eat and rest under a tree beside a golden wheat field.">
+        <img style="--tone: #8a6e47" src="./demo/harvesters-1200.avif" srcset="./demo/harvesters-800.avif 800w, ./demo/harvesters-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="880" fetchpriority="high" alt="Farm workers eat and rest under a tree beside a golden wheat field.">
         <figcaption><cite>The Harvesters</cite> Pieter Bruegel the Elder, 1565</figcaption>
       </figure>
       <figure>
-        <img src="./demo/cypresses-1200.avif" srcset="./demo/cypresses-800.avif 800w, ./demo/cypresses-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="937" loading="lazy" alt="Dark cypresses beside a yellow wheat field, under a sky of thick curling clouds.">
+        <img style="--tone: #76816d" src="./demo/cypresses-1200.avif" srcset="./demo/cypresses-800.avif 800w, ./demo/cypresses-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="937" loading="lazy" alt="Dark cypresses beside a yellow wheat field, under a sky of thick curling clouds.">
         <figcaption><cite>Wheat Field with Cypresses</cite> Vincent van Gogh, 1889</figcaption>
       </figure>
       <figure>
-        <img src="./demo/great-wave-1200.avif" srcset="./demo/great-wave-800.avif 800w, ./demo/great-wave-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="805" loading="lazy" alt="A huge blue wave curls over three boats, with Mount Fuji small in the distance.">
+        <img style="--tone: #bfc3b5" src="./demo/great-wave-1200.avif" srcset="./demo/great-wave-800.avif 800w, ./demo/great-wave-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="805" loading="lazy" alt="A huge blue wave curls over three boats, with Mount Fuji small in the distance.">
         <figcaption><cite>Under the Wave off Kanagawa</cite> Katsushika Hokusai, ca. 1830–32</figcaption>
       </figure>
       <figure>
-        <img src="./demo/san-marco-1200.avif" srcset="./demo/san-marco-800.avif 800w, ./demo/san-marco-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="729" loading="lazy" alt="Venice’s main square in the sun, with the basilica and its bell tower at the far end.">
+        <img style="--tone: #636c62" src="./demo/san-marco-1200.avif" srcset="./demo/san-marco-800.avif 800w, ./demo/san-marco-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="729" loading="lazy" alt="Venice’s main square in the sun, with the basilica and its bell tower at the far end.">
         <figcaption><cite>Piazza San Marco</cite> Canaletto, late 1720s</figcaption>
       </figure>
       <figure>
-        <img src="./demo/gulf-stream-1200.avif" srcset="./demo/gulf-stream-800.avif 800w, ./demo/gulf-stream-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="719" loading="lazy" alt="A man lies on a small boat with a broken mast, surrounded by sharks and rough sea.">
+        <img style="--tone: #414a40" src="./demo/gulf-stream-1200.avif" srcset="./demo/gulf-stream-800.avif 800w, ./demo/gulf-stream-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="719" loading="lazy" alt="A man lies on a small boat with a broken mast, surrounded by sharks and rough sea.">
         <figcaption><cite>The Gulf Stream</cite> Winslow Homer, 1899, reworked by 1906</figcaption>
       </figure>
       <figure>
-        <img src="./demo/oxbow-1200.avif" srcset="./demo/oxbow-800.avif 800w, ./demo/oxbow-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="804" loading="lazy" alt="A river bends through sunlit fields while a storm leaves the wooded hill beside it.">
+        <img style="--tone: #6d654c" src="./demo/oxbow-1200.avif" srcset="./demo/oxbow-800.avif 800w, ./demo/oxbow-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="804" loading="lazy" alt="A river bends through sunlit fields while a storm leaves the wooded hill beside it.">
         <figcaption><cite>The Oxbow</cite> Thomas Cole, 1836</figcaption>
       </figure>
     </section>
@@ -169,6 +184,15 @@
         </div>
       </div>
 
+      <div id="edges-row" class="row" hidden>
+        <span id="label-edges">Bend the light at the edges</span>
+        <div id="edges" class="lg-segmented" role="radiogroup" aria-labelledby="label-edges">
+          <span class="lg-seg-lens" aria-hidden="true"></span>
+          <button class="lg-seg-tab" type="button" role="radio" aria-checked="true">On</button>
+          <button class="lg-seg-tab" type="button" role="radio" aria-checked="false">Off</button>
+        </div>
+      </div>
+
       <h3>The pieces</h3>
       <div class="stage">
         <img src="./demo/cypresses-1200.avif" srcset="./demo/cypresses-800.avif 800w, ./demo/cypresses-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="937" alt="" loading="lazy">
@@ -182,7 +206,7 @@
         <div><dt><code>.lg-pill</code></dt><dd>Small label.</dd></div>
         <div><dt><code>.lg-input</code></dt><dd>Text field.</dd></div>
         <div><dt><code>.lg-segmented</code></dt><dd>A choice between a few options. Scrolls sideways when it does not fit.</dd></div>
-        <div><dt><code>.lg-tabbar</code></dt><dd>Floating bar with the travelling lens. Add <code>.lg-tabbar-inline</code> to place it in the page.</dd></div>
+        <div><dt><code>.lg-tabbar</code></dt><dd>Floating bar with the travelling lens, which also slides under a finger. Add <code>.lg-tabbar-inline</code> to place it in the page.</dd></div>
         <div><dt><code>.lg-card</code></dt><dd>Surface for longer text.</dd></div>
         <div><dt><code>.lg-fade-top</code> <code>.lg-fade-bottom</code></dt><dd>Soften the page under floating controls.</dd></div>
       </dl>
@@ -192,8 +216,15 @@
       <h2>Two files, no build</h2>
       <p class="quiet">Copy this into a page. React, links between pages and every option are in the <a href="https://github.com/ZERLB/liquid-glass-web#readme">README</a>.</p>
 
-      <h3>Tab bar</h3>
-<pre tabindex="0" role="region" aria-label="Tab bar code"><code>&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.css"&gt;
+      <div class="code-head">
+        <h3>Tab bar</h3>
+        <button class="lg-glass lg-btn lg-btn-pill" type="button" command="--copy" commandfor="code-tabs">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sheets"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 5.5 15"/></g><path class="check" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span>Copy<span class="sr"> the tab bar code</span></span>
+        </button>
+        <span role="status"></span>
+      </div>
+<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.css"&gt;
 
 &lt;div id="tabs" class="lg-glass lg-tabbar" role="tablist" aria-label="Sections"&gt;
   &lt;span class="lg-lens" aria-hidden="true"&gt;
@@ -205,32 +236,54 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.mjs';
 
   initTabBar(document.getElementById('tabs'), (index) =&gt; {
     console.log('Tab', index);
   });
 &lt;/script&gt;</code></pre>
 
-      <h3>Segmented control</h3>
-<pre tabindex="0" role="region" aria-label="Segmented control code"><code>&lt;div id="size" class="lg-segmented" role="radiogroup" aria-label="Size"&gt;
+      <div class="code-head">
+        <h3>Segmented control</h3>
+        <button class="lg-glass lg-btn lg-btn-pill" type="button" command="--copy" commandfor="code-segmented">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sheets"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 5.5 15"/></g><path class="check" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span>Copy<span class="sr"> the segmented control code</span></span>
+        </button>
+        <span role="status"></span>
+      </div>
+<pre tabindex="0" role="region" aria-label="Segmented control code"><code id="code-segmented">&lt;div id="size" class="lg-segmented" role="radiogroup" aria-label="Size"&gt;
   &lt;span class="lg-seg-lens" aria-hidden="true"&gt;&lt;/span&gt;
   &lt;button class="lg-seg-tab" type="button" role="radio" aria-checked="true"&gt;Small&lt;/button&gt;
   &lt;button class="lg-seg-tab" type="button" role="radio" aria-checked="false"&gt;Large&lt;/button&gt;
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.mjs';
+  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.mjs';
 
   initSegmented(document.getElementById('size'), (index) =&gt; {
     console.log('Size', index);
   });
 &lt;/script&gt;</code></pre>
+
+      <div class="code-head">
+        <h3>Bent edges</h3>
+        <button class="lg-glass lg-btn lg-btn-pill" type="button" command="--copy" commandfor="code-edges">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sheets"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 5.5 15"/></g><path class="check" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span>Copy<span class="sr"> the bent edges code</span></span>
+        </button>
+        <span role="status"></span>
+      </div>
+<pre tabindex="0" role="region" aria-label="Bent edges code"><code id="code-edges">&lt;script type="module"&gt;
+  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.mjs';
+
+  // Chrome and Edge. Other browsers keep the plain edge.
+  refract(document.getElementById('tabs'));
+&lt;/script&gt;</code></pre>
     </section>
 
     <section id="about" role="tabpanel" aria-labelledby="tab-about" hidden>
       <h2>About</h2>
-      <p>Liquid Glass Web recreates the look and motion of the iOS 26 controls with standard CSS and the Web Animations API. It does not bend light at the edges the way the system does: browsers have no standard way to do that yet.</p>
+      <p>Liquid Glass Web recreates the look and motion of the iOS 26 controls with standard CSS and the Web Animations API. In Chrome and Edge the glass also bends the light at its edges. Safari and Firefox cannot do that yet, so there it stays plain.</p>
       <p>It works with a keyboard and a screen reader, in right-to-left pages, and with the system settings for reduced motion, reduced transparency, more contrast and Windows contrast themes.</p>
       <p>Free to use under the <a href="https://github.com/ZERLB/liquid-glass-web/blob/main/LICENSE">MIT license</a>. This project is not affiliated with Apple.</p>
 
@@ -275,7 +328,7 @@
   <div class="lg-fade-bottom"><span></span></div>
 
   <script type="module">
-    import { initTabBar, initSegmented, setTheme, setVariant } from './dist/liquid-glass.mjs';
+    import { initTabBar, initSegmented, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
 
     const $ = (id) => document.getElementById(id);
     const query = new URLSearchParams(location.search); // ?theme=dark&variant=tinted
@@ -311,6 +364,46 @@
       $('opacity-value').textContent = `${percent}%`;
       material.setIndex(1);
     });
+
+    // Bent edges, with their switch, in the browsers that can draw them
+    let bent = [];
+    const bend = (on) => {
+      bent.forEach((edge) => edge.destroy());
+      bent = on ? [...document.querySelectorAll('.lg-glass')].map((el) => refract(el)) : [];
+    };
+    if (canRefract()) {
+      $('edges-row').hidden = false;
+      initSegmented($('edges'), (index) => bend(index === 0));
+      bend(true);
+    }
+
+    // Copy buttons: command="--copy" with the code they copy in commandfor
+    const timers = new WeakMap();
+    async function copy(button, code) {
+      const status = button.nextElementSibling;
+      clearTimeout(timers.get(button));
+      status.textContent = '';
+      let done = true;
+      try {
+        await navigator.clipboard.writeText(code.innerText.trim());
+      } catch {
+        done = false;
+      }
+      button.toggleAttribute('data-copied', done);
+      status.textContent = done ? 'Copied' : 'Copy failed';
+      timers.set(button, setTimeout(() => {
+        button.removeAttribute('data-copied');
+        status.textContent = '';
+      }, 2000));
+    }
+    if ('CommandEvent' in window) {
+      document.addEventListener('command', (event) => event.command === '--copy' && copy(event.source, event.target), true);
+    } else {
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('[command="--copy"]');
+        if (button) copy(button, $(button.getAttribute('commandfor')));
+      });
+    }
 
     // Filter, ignoring case and accents
     const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();

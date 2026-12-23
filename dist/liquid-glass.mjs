@@ -1,11 +1,12 @@
 /**
- * Liquid Glass Web: tab bar with a travelling lens, and a segmented control.
+ * Liquid Glass Web: tab bar with a travelling lens, segmented control, and edges that bend the light.
  * No dependencies. Motion runs on the Web Animations API.
  */
 
 const TAB = '.lg-tab';
 const SEGMENT = '.lg-seg-tab';
 const DEFAULT_DURATION = 400;
+const DRAG_START = 6; // pixels a press travels sideways before it drags the lens
 
 const runningAnimations = new WeakMap();
 const controllers = new WeakMap();
@@ -202,9 +203,17 @@ function liveNumber(el, property, fallback) {
   return Number.isNaN(value) ? fallback : value;
 }
 
-/** Take over mid-flight: replace the wind-up steps with the live value. */
-function resumeFrom(live, steps) {
-  return [[0, live], ...steps.filter(([at]) => at >= 0.25)];
+/** How wide and how tall the lens gets while it moves. */
+function bubbleScale(bar, options) {
+  return [
+    Number(bar.dataset.growWidth || options.bubbleWidthScale) || 1.18,
+    Number(bar.dataset.growHeight || options.bubbleHeightScale) || 1.3,
+  ];
+}
+
+/** Take over from what is on screen: the steps before `at` give way to the live value. */
+function resumeFrom(live, steps, at) {
+  return [[0, live], ...steps.filter(([offset]) => offset >= at)];
 }
 
 export function setTabBarIndex(bar, index) {
@@ -234,6 +243,8 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
   const fromIcon = tabs[from].querySelector('svg');
   const toIcon = tabs[to].querySelector('svg');
 
+  // Another move or a finger may have left the lens anywhere. Let go of the finger only after measuring.
+  const dragged = isDragging(bar);
   const midFlight = (runningAnimations.get(bar) || []).some((animation) => animation.playState === 'running');
   const live = {
     lens: poseOf(lens, offsetOf(from)),
@@ -245,6 +256,7 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
   };
 
   stopAnimations(bar);
+  stopDragging(bar);
   setTabBarIndex(bar, to);
   if (!lens || typeof lens.animate !== 'function') return [];
 
@@ -267,12 +279,13 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
   const distance = x1 - x0;
   const sign = distance >= 0 ? 1 : -1;
   const stretch = sign * Math.min(Math.abs(distance) * 0.1, 5);
-  const scaleX = Number(bar.dataset.growWidth || options.bubbleWidthScale) || 1.18;
-  const scaleY = Number(bar.dataset.growHeight || options.bubbleHeightScale) || 1.3;
+  const [scaleX, scaleY] = bubbleScale(bar, options);
   const mix = (target, factor) => 1 + (target - 1) * factor;
 
+  // A dragged lens is already a bubble next to its tab: it only has to land.
+  const resumeAt = dragged ? 0.7 : midFlight ? 0.25 : 0;
   const run = (el, steps, liveValue, toFrame) => {
-    const list = midFlight ? resumeFrom(liveValue, steps) : steps;
+    const list = resumeAt ? resumeFrom(liveValue, steps, resumeAt) : steps;
     play(el, list.map(([offset, value]) => ({ offset, ...toFrame(value) })));
   };
   const asPose = ({ x, sx, sy }) => ({
@@ -325,6 +338,119 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
   return animations;
 }
 
+/* While a finger drags the lens, the bar carries data-lg-dragging and the tab under it data-lg-under. */
+
+function isDragging(bar) {
+  return bar.hasAttribute('data-lg-dragging');
+}
+
+function markUnder(bar, tab) {
+  itemsOf(bar, '[data-lg-under]').forEach((other) => other !== tab && other.removeAttribute('data-lg-under'));
+  tab?.setAttribute('data-lg-under', '');
+}
+
+function stopDragging(bar) {
+  bar.removeAttribute('data-lg-dragging');
+  markUnder(bar, null);
+}
+
+/** Press and slide, as on iOS: the lens follows the finger, and the tab under it opens on release. */
+function bindDrag(bar, options) {
+  let press = null;
+  let justDragged = false;
+
+  const follow = (clientX) => {
+    const { tabs, slotCount, offsetOf } = tabBarGeometry(bar);
+    const box = bar.getBoundingClientRect();
+    const zoom = box.width / bar.offsetWidth || 1; // the bar swells while it is held
+    const slotWidth = Math.abs(offsetOf(tabs.length - 1) - offsetOf(0)) / Math.max(1, slotCount - 1);
+    const paddingLeft = parseFloat(getComputedStyle(bar).paddingLeft) || 0;
+    const x = (clientX - box.left) / zoom - paddingLeft - slotWidth / 2;
+    bar.style.setProperty('--lg-x', `${Math.max(0, Math.min(slotWidth * (slotCount - 1), x)).toFixed(2)}px`);
+
+    const distance = (tab) => {
+      const { left, width } = tab.getBoundingClientRect();
+      return Math.abs(left + width / 2 - clientX);
+    };
+    const reachable = tabs.filter((tab) => isShown(tab) && isEnabled(tab));
+    const under = reachable.reduce((best, tab) => (distance(tab) < distance(best) ? tab : best), reachable[0]);
+    markUnder(bar, under);
+    return under;
+  };
+
+  const onDown = (event) => {
+    if (!event.isPrimary || event.button !== 0 || !bar.querySelector('.lg-lens')) return;
+    press = { id: event.pointerId, x: event.clientX, under: null };
+  };
+
+  const onMove = (event) => {
+    if (event.pointerId !== press?.id) return;
+    if (!press.under) {
+      if (!event.buttons) press = null; // a mouse that was let go outside the bar
+      if (!press || Math.abs(event.clientX - press.x) < DRAG_START) return;
+      if (itemsOf(bar, TAB).filter((tab) => isShown(tab) && isEnabled(tab)).length < 2) return;
+      bar.setPointerCapture(press.id);
+      stopAnimations(bar);
+      const [width, height] = bubbleScale(bar, options);
+      bar.style.setProperty('--lg-bubble-scale', `${width}, ${height}`);
+      bar.setAttribute('data-lg-dragging', '');
+    }
+    press.under = follow(event.clientX);
+  };
+
+  const release = (event, open) => {
+    if (event.pointerId !== press?.id) return;
+    const { under } = press;
+    press = null;
+    if (!under) return;
+    // With a mouse, the browser sends its own click right after this. The drag already does that work.
+    justDragged = open;
+    setTimeout(() => (justDragged = false)); // with a finger there is no such click
+    const tabs = itemsOf(bar, TAB);
+    const active = tabs[currentIndex(bar)];
+    if (open && under !== active) {
+      if (bar.contains(document.activeElement)) under.focus({ preventScroll: true });
+      under.click(); // a real click, so links and the page's own handlers work as with a tap
+    }
+    // Same tab, a cancelled gesture, or a click that the page kept for itself: back to the active tab.
+    if (isDragging(bar)) moveTabBarTo(bar, currentIndex(bar), { ...options, force: true });
+  };
+
+  const onUp = (event) => release(event, true);
+  const onCancel = (event) => release(event, false);
+  // A touched tab holds the finger until the bar takes it: losing it there is not the end of the drag.
+  const onLost = (event) => event.target === bar && release(event, false);
+
+  const onClick = (event) => {
+    if (!justDragged || !event.isTrusted) return;
+    justDragged = false;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  // Links would start the browser's own drag and drop.
+  const onDragStart = (event) => event.preventDefault();
+
+  const listeners = [
+    ['pointerdown', onDown],
+    ['pointermove', onMove],
+    ['pointerup', onUp],
+    ['pointercancel', onCancel],
+    ['lostpointercapture', onLost],
+    ['dragstart', onDragStart],
+  ];
+  listeners.forEach(([type, listener]) => bar.addEventListener(type, listener));
+  bar.addEventListener('click', onClick, true);
+  // Up and down still scroll the page; sideways belongs to the lens.
+  bar.style.touchAction = 'pan-y pinch-zoom';
+
+  return () => {
+    listeners.forEach(([type, listener]) => bar.removeEventListener(type, listener));
+    bar.removeEventListener('click', onClick, true);
+    bar.style.touchAction = '';
+    stopDragging(bar);
+  };
+}
+
 export function initTabBar(bar, optionsOrCallback) {
   if (!bar) {
     return { setIndex: () => 0, moveTo: () => [], refresh: () => {}, destroy: () => {} };
@@ -340,11 +466,12 @@ export function initTabBar(bar, optionsOrCallback) {
     return animations;
   };
   const refresh = () => {
-    setTabBarIndex(bar, currentIndex(bar));
+    if (!isDragging(bar)) setTabBarIndex(bar, currentIndex(bar));
   };
 
   setTabBarIndex(bar, startIndex(bar, TAB, options));
   const unbind = bindControl(bar, TAB, { select, refresh });
+  const unbindDrag = options.drag === false ? null : bindDrag(bar, options);
 
   return register(bar, {
     setIndex: (index) => setTabBarIndex(bar, index),
@@ -352,6 +479,7 @@ export function initTabBar(bar, optionsOrCallback) {
     refresh,
     destroy: () => {
       unbind();
+      unbindDrag?.();
       stopAnimations(bar);
     },
   });
@@ -422,6 +550,99 @@ export function initSegmented(track, optionsOrCallback) {
 }
 
 /* ============================================================================
+   Bent edges: a displacement map, shaped like the element, inside backdrop-filter
+   ============================================================================ */
+
+let filterCount = 0;
+
+/** Only Chromium draws an SVG filter in backdrop-filter. The others accept the value and draw nothing. */
+export function canRefract() {
+  return typeof navigator !== 'undefined' && !!navigator.userAgentData?.brands?.some(({ brand }) => brand === 'Chromium');
+}
+
+/** Red moves the picture sideways and green up or down; 128 leaves it in place. */
+function edgeMap(width, height, radius, depth) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(width, height);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const fromCentreX = x + 0.5 - width / 2;
+      const fromCentreY = y + 0.5 - height / 2;
+      const cornerX = Math.abs(fromCentreX) - (width / 2 - radius);
+      const cornerY = Math.abs(fromCentreY) - (height / 2 - radius);
+      const inCorner = cornerX > 0 && cornerY > 0;
+      const reach = inCorner ? Math.hypot(cornerX, cornerY) : Math.max(cornerX, cornerY);
+      const towardsX = (inCorner ? cornerX / reach : Number(cornerX > cornerY)) * Math.sign(fromCentreX);
+      const towardsY = (inCorner ? cornerY / reach : Number(cornerX <= cornerY)) * Math.sign(fromCentreY);
+      const slope = Math.min(1, Math.max(0, 1 - (radius - reach) / depth)); // 0 inside, 1 on the edge
+      const bend = 1 - Math.sqrt(1 - slope * slope); // the profile of a round bevel
+      image.data.set([128 - towardsX * bend * 127, 128 - towardsY * bend * 127, 128, 255], (y * width + x) * 4);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL();
+}
+
+function svgElement(name, attributes) {
+  const element = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  return element;
+}
+
+export function refract(el, { depth = 12, strength = 24 } = {}) {
+  if (!el || !canRefract()) return { refresh: () => {}, destroy: () => {} };
+
+  const id = `lg-refraction-${(filterCount += 1)}`;
+  const host = svgElement('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' });
+  const filter = svgElement('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
+  const map = svgElement('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' });
+  const bend = svgElement('feDisplacementMap', {
+    in: 'SourceGraphic', in2: 'map', scale: 2 * strength, xChannelSelector: 'R', yChannelSelector: 'G',
+  });
+  filter.append(map, bend);
+  host.append(filter);
+  document.body.append(host);
+
+  let shape = '';
+  const refresh = async () => {
+    const width = el.offsetWidth;
+    const height = el.offsetHeight;
+    if (!width || !height) return;
+    const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, width / 2, height / 2);
+    const now = [width, height, radius].join();
+    if (now === shape) return;
+    shape = now;
+    const href = edgeMap(width, height, radius, Math.min(depth, height / 2));
+    const picture = new Image();
+    picture.src = href;
+    await picture.decode().catch(() => {}); // a filter without its map would blank the glass for a moment
+    if (now !== shape) return;
+    for (const part of [filter, map]) {
+      part.setAttribute('width', width);
+      part.setAttribute('height', height);
+    }
+    map.setAttribute('href', href);
+    el.style.setProperty('--lg-refraction', `url(#${id})`);
+  };
+  const sizes = new ResizeObserver(refresh);
+  sizes.observe(el);
+  refresh();
+
+  return {
+    refresh,
+    destroy: () => {
+      sizes.disconnect();
+      shape = 'gone';
+      host.remove();
+      el.style.removeProperty('--lg-refraction');
+    },
+  };
+}
+
+/* ============================================================================
    Page-wide theme and material
    ============================================================================ */
 
@@ -448,6 +669,8 @@ export const LiquidGlass = {
   setTabBarIndex,
   initSegmented,
   setSegmentedIndex,
+  canRefract,
+  refract,
   setTheme,
   setVariant,
 };
