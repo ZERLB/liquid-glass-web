@@ -8,7 +8,7 @@ const dist = (name) => path.join(root, 'dist', name);
 
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
 
-for (const name of ['liquid-glass.css', 'liquid-glass.mjs', 'liquid-glass.d.mts', 'css.d.ts']) {
+for (const name of ['liquid-glass.css', 'liquid-glass.mjs', 'liquid-glass.d.mts', 'liquid-glass.global.d.ts', 'css.d.ts']) {
   fs.copyFileSync(src(name), dist(name));
 }
 

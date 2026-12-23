@@ -8,6 +8,7 @@
 - `.lg-badge`: a count, or a dot when it is empty, on the icon of a tab or a button.
 - `.lg-switch`: a glass switch on a native checkbox, with no script.
 - The lens of the segmented control slides under a finger too. `drag: false` turns it off, and a control that scrolls keeps its swipe.
+- TypeScript finds the types of `liquid-glass-web/global`.
 
 ### Changed
 

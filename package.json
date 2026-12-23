@@ -39,7 +39,10 @@
       "types": "./dist/css.d.ts",
       "default": "./dist/liquid-glass.css"
     },
-    "./global": "./dist/liquid-glass.global.js",
+    "./global": {
+      "types": "./dist/liquid-glass.global.d.ts",
+      "default": "./dist/liquid-glass.global.js"
+    },
     "./package.json": "./package.json"
   },
   "sideEffects": [

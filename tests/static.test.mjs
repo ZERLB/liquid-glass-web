@@ -19,7 +19,7 @@ function declarations(selector) {
 }
 
 test('dist holds the same files as src', () => {
-  for (const file of ['liquid-glass.css', 'liquid-glass.mjs', 'liquid-glass.d.mts', 'css.d.ts']) {
+  for (const file of ['liquid-glass.css', 'liquid-glass.mjs', 'liquid-glass.d.mts', 'liquid-glass.global.d.ts', 'css.d.ts']) {
     assert.equal(read(`dist/${file}`), read(`src/${file}`), `${file}: run npm run build`);
   }
 });
