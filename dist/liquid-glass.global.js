@@ -82,8 +82,15 @@
     });
   }
 
+  /** The link loads another document in this window, instead of jumping inside this one. */
+  function leavesPage(item) {
+    return item.matches('a[href]') && item.href.split('#')[0] !== location.href.split('#')[0];
+  }
+
   /** Clicks, arrow keys and layout changes for one control. Returns a function that undoes all of it. */
-  function bindControl(root, selector, { select, refresh }) {
+  function bindControl(root, selector, { select, refresh, restore }) {
+    let departure = null; // the click on a link that is taking this page away, and the tab it was on
+
     const itemFrom = (event) => {
       const item = event.target instanceof Element ? event.target.closest(selector) : null;
       return item && root.contains(item) ? item : null;
@@ -94,7 +101,16 @@
       if (!item || !isEnabled(item)) return;
       // Ctrl, Cmd or Shift opens a link somewhere else, so this page stays where it is.
       if (item.matches('a') && (event.ctrlKey || event.metaKey || event.shiftKey)) return;
+      const from = currentIndex(root);
       select(itemsOf(root, selector).indexOf(item));
+      // A router that handles the link itself cancels the click after this, so that is checked on the way back.
+      if (leavesPage(item) && (!departure || departure.click.defaultPrevented)) departure = { click: event, from };
+    };
+
+    // Back and Forward can bring the page back exactly as it was left: with the lens on the tab of another page.
+    const onPageShow = (event) => {
+      if (event.persisted && departure && !departure.click.defaultPrevented) restore(departure.from);
+      departure = null;
     };
 
     const onKeydown = (event) => {
@@ -130,6 +146,7 @@
 
     root.addEventListener('click', onClick);
     root.addEventListener('keydown', onKeydown);
+    window.addEventListener('pageshow', onPageShow);
 
     // Sizes change with the window, a late font or a translated label; items come and go with the app.
     const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(refresh) : null;
@@ -151,6 +168,7 @@
     return () => {
       root.removeEventListener('click', onClick);
       root.removeEventListener('keydown', onKeydown);
+      window.removeEventListener('pageshow', onPageShow);
       sizes?.disconnect();
       children?.disconnect();
     };
@@ -472,8 +490,13 @@
       if (!isDragging(bar)) setTabBarIndex(bar, currentIndex(bar));
     };
 
+    const restore = (index) => {
+      stopAnimations(bar); // a trip that was cut short by leaving the page
+      setTabBarIndex(bar, index);
+    };
+
     setTabBarIndex(bar, startIndex(bar, TAB, options));
-    const unbind = bindControl(bar, TAB, { select, refresh });
+    const unbind = bindControl(bar, TAB, { select, refresh, restore });
     const unbindDrag = options.drag === false ? null : bindDrag(bar, options);
 
     return register(bar, {
@@ -547,7 +570,8 @@
     };
 
     placeSegment(track, startIndex(track, SEGMENT, options), 'auto');
-    const unbind = bindControl(track, SEGMENT, { select, refresh });
+    const restore = (index) => placeSegment(track, index, 'auto');
+    const unbind = bindControl(track, SEGMENT, { select, refresh, restore });
 
     return register(track, { setIndex: select, refresh, destroy: unbind });
   }

@@ -29,6 +29,7 @@ const browser = await launch().catch((error) => {
 
 const server = http.createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://localhost');
+  if (pathname === '/nowhere') return response.writeHead(204).end(); // the browser stays on the page it has
   if (pages.has(pathname)) return response.setHeader('content-type', 'text/html').end(pages.get(pathname));
   const file = path.join(root, pathname);
   if (!file.startsWith(path.join(root, 'dist')) || !fs.existsSync(file)) return response.writeHead(404).end();
@@ -195,6 +196,22 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     assert.equal(await index(page), 1, 'Ctrl+click opens another tab, so this page stays');
     await page.click('.lg-tab:last-child');
     assert.deepEqual((await state())[2], ['page', false, 0]);
+    await page.close();
+  });
+
+  it('a page brought back by the browser has its own tab active, not the one that was opened from it', async () => {
+    const links = ['/', '/nowhere', '#here'].map((href, i) => `<a class="lg-tab" href="${href}" ${i ? '' : 'aria-current="page"'}>${icon}</a>`);
+    const page = await open(bar(links, ''), { setup: startBar });
+    const openAndComeBack = async (i) => {
+      await page.click(`a:nth-of-type(${i + 1})`);
+      assert.equal(await index(page), i);
+      await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+      return [await index(page), await page.$eval('[aria-current]', (link) => link.getAttribute('href')), (await lensError(page)) < 1];
+    };
+    assert.deepEqual(await openAndComeBack(1), [0, '/', true], 'the link was opening another page');
+    assert.deepEqual((await openAndComeBack(2)).slice(0, 2), [2, '#here'], 'a jump inside the page does not leave it');
+    await page.evaluate(() => addEventListener('click', (e) => e.preventDefault()));
+    assert.deepEqual((await openAndComeBack(1)).slice(0, 2), [1, '/nowhere'], 'a router changed the page without leaving it');
     await page.close();
   });
 

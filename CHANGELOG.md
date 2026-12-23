@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Links between pages: coming back with the browser's Back button leaves the lens and `aria-current` on the page you are on, not on the one you came back from.
+
 ## 1.2.0 (2026-12-23)
 
 ### Added
