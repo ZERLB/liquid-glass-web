@@ -305,11 +305,12 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
 
   it('starting twice replaces the first controller, and destroy lets go of everything', async () => {
     const page = await open(bar([button(), button(), button()]), {
-      setup: `LG.initTabBar(get('bar'), () => seen.push('old')); window.control = LG.initTabBar(get('bar'), () => seen.push('new'));`,
+      setup: `const old = LG.initTabBar(get('bar'), () => seen.push('old')); window.control = LG.initTabBar(get('bar'), () => seen.push('new')); old.destroy();`,
     });
+    assert.equal(await page.evaluate(() => get('bar').style.touchAction), 'pan-y pinch-zoom', 'a late clean-up of the first leaves the second alone');
     await page.click('.lg-tab:last-child');
     assert.deepEqual(await page.evaluate(() => seen), ['new']);
-    await page.evaluate(() => control.destroy());
+    await page.evaluate(() => (control.destroy(), control.destroy()));
     await page.click('.lg-tab');
     await page.focus('.lg-tab:last-child');
     await page.keyboard.press('Home');

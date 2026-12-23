@@ -180,8 +180,19 @@ function bindControl(root, selector, { select, refresh, restore }) {
   };
 }
 
-/** One live controller per element: starting it again replaces the previous one. */
-function register(root, controller) {
+/**
+ * One live controller per element: starting it again replaces the previous one, whose destroy() then does
+ * nothing. A framework may run the clean-up of an old component after the new one has started.
+ */
+function register(root, methods, release) {
+  const controller = {
+    ...methods,
+    destroy: () => {
+      if (controllers.get(root) !== controller) return;
+      controllers.delete(root);
+      release();
+    },
+  };
   controllers.set(root, controller);
   return controller;
 }
@@ -506,15 +517,11 @@ export function initTabBar(bar, optionsOrCallback) {
   const unbind = bindControl(bar, TAB, { select, refresh, restore });
   const unbindDrag = options.drag === false ? null : bindDrag(bar, options);
 
-  return register(bar, {
-    setIndex: (index) => setTabBarIndex(bar, index),
-    moveTo: select,
-    refresh,
-    destroy: () => {
-      unbind();
-      unbindDrag?.();
-      stopAnimations(bar);
-    },
+  const methods = { setIndex: (index) => setTabBarIndex(bar, index), moveTo: select, refresh };
+  return register(bar, methods, () => {
+    unbind();
+    unbindDrag?.();
+    stopAnimations(bar);
   });
 }
 
@@ -581,7 +588,7 @@ export function initSegmented(track, optionsOrCallback) {
   const restore = (index) => placeSegment(track, index, 'auto');
   const unbind = bindControl(track, SEGMENT, { select, refresh, restore });
 
-  return register(track, { setIndex: select, refresh, destroy: unbind });
+  return register(track, { setIndex: select, refresh }, unbind);
 }
 
 /* ============================================================================
