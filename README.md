@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml)
 
-A tab bar with a glass lens that travels from tab to tab, a segmented control, and translucent buttons, labels and text fields, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.
+A tab bar with a glass lens that travels from tab to tab and slides under a finger, a segmented control, and translucent buttons, labels and text fields, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
@@ -13,17 +13,17 @@ A tab bar with a glass lens that travels from tab to tab, a segmented control, a
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.1.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.2.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.1.0
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.2.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -90,9 +90,12 @@ The second argument of `initTabBar` is the `onChange` function or an object:
 | --- | --- | --- |
 | `onChange(index, item)` | none | Runs after the active tab changes |
 | `initialIndex` | the tab marked active in the HTML, or the first | Where the lens starts |
+| `drag` | `true` | Press the lens and slide it: the tab under it opens on release |
 | `duration` | `400` | Length of the trip, in milliseconds |
 | `bubbleWidthScale` | `1.18` | How wide the lens gets on the way |
 | `bubbleHeightScale` | `1.3` | How tall the lens gets on the way |
+
+With `drag`, a sideways swipe that starts on the bar moves the lens. Up and down still scroll the page.
 
 It returns a controller:
 
@@ -120,6 +123,43 @@ initSegmented(document.getElementById('size'), (index) => console.log(index));
 ```
 
 It accepts `initialIndex` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`.
+
+## Bent edges
+
+`refract` bends what is behind a `.lg-glass` element, at its edges.
+
+```js
+import { refract } from 'liquid-glass-web';
+
+refract(document.getElementById('tabs'));
+```
+
+It works in Chrome, Edge and other browsers based on Chromium, on `https` or `localhost`. In the others it does nothing and the glass stays plain. `canRefract()` tells you which case you are in.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `depth` | `12` | How far from the edge the light starts to bend, in pixels |
+| `strength` | `24` | How far the picture moves right at the edge, in pixels |
+
+It returns `refresh` and `destroy`, and follows the size of the element on its own. It draws a `data:` image, so a page with a Content Security Policy needs `data:` in `img-src`.
+
+## Scroll fades
+
+Two layers soften the page under floating controls. Place them at the end of `<body>`:
+
+```html
+<div class="lg-fade-top"></div>
+<div class="lg-fade-bottom"><span></span></div>
+```
+
+The bottom one is thin, for pages of pictures. When text scrolls behind the tab bar, let it cover the whole bar:
+
+```css
+:root {
+  --lg-fade-bottom-height: 116px;
+  --lg-fade-bottom-opacity: 1;
+}
+```
 
 ## Keyboard and screen readers
 
@@ -152,6 +192,9 @@ Variables you set in your own `:root` win in light and in dark:
 | `--lg-tint-opacity` | `0.72` to `0.78` | `0.62` to `0.72` | Opacity of tinted glass, by component |
 | `--lg-tabbar-max-width` | `420px` | same | Width of the bar on large screens |
 | `--lg-tabbar-height` | `62px` | same | Height of the bar |
+| `--lg-fade-top-height` | `112px` | same | Height of the top fade |
+| `--lg-fade-bottom-height` | `28px` | same | Height of the bottom fade |
+| `--lg-fade-bottom-opacity` | `0.48` | same | Strength of the bottom fade, from 0 to 1 |
 
 ## React
 
@@ -161,7 +204,7 @@ Variables you set in your own `:root` win in light and in dark:
 
 Checked in Chrome 160, in Firefox 162, and in Safari 27.2 on an iPhone simulator.
 
-The edges do not bend light the way iOS does: browsers have no standard way to do that yet.
+Only browsers based on Chromium bend the light at the edges. Safari and Firefox do not draw SVG filters in `backdrop-filter`, so there the edges stay plain.
 
 ## Development
 
@@ -180,6 +223,8 @@ To report a bug or send a change, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 Barra de pestañas con una lente de vidrio que viaja de una a otra, control segmentado, botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
 
 - **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
+- **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. Se apaga con `drag: false`.
+- **Orillas que doblan la luz:** en Chrome y Edge, con `refract(elemento)`. En los demás navegadores el vidrio queda liso.
 - **Vidrio claro o esmerilado:** el claro deja ver el fondo. Sobre fotos o con letras chicas conviene `data-lg-variant="tinted"`.
 - **Tema:** sigue al del sistema. Si tu página sólo tiene diseño claro, pon `data-lg-theme="light"`.
 - **Accesible:** funciona con teclado y lector de pantalla, de derecha a izquierda, y respeta los ajustes de movimiento, transparencia y contraste.

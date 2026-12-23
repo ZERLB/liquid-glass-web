@@ -96,13 +96,30 @@ const lensError = (page) =>
     return Math.abs(middle(get('bar').querySelector('.lg-lens')) - middle(active));
   });
 
-describe(`in ${firefox ? 'Firefox' : 'Chrome'}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, () => {
-  before(() => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)));
-  after(async () => {
-    await browser?.close();
-    server.close();
-  });
+/** Press on the first tab of the path and slide over the rest. The pointer drifts off the bar, as a finger does. */
+async function slide(page, path, release = true) {
+  const middles = await page.$$eval('.lg-tab', (tabs) =>
+    tabs.map((tab) => {
+      const box = tab.getBoundingClientRect();
+      return [box.left + box.width / 2, box.top + box.height / 2];
+    })
+  );
+  const [first, ...rest] = path;
+  await page.mouse.move(...middles[first]);
+  await page.mouse.down();
+  for (const i of rest) await page.mouse.move(middles[i][0], middles[i][1] - 60, { steps: 8 });
+  if (release) await page.mouse.up();
+}
 
+before(() => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)));
+after(async () => {
+  await browser?.close();
+  server.close();
+});
+
+const browserName = firefox ? 'Firefox' : 'Chrome';
+
+describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, () => {
   for (const [name, tabs, html] of [
     ['left to right', [button(), button(), button(), button()], 'lang="en"'],
     ['right to left', [button(), button(), button(), button()], 'lang="ar" dir="rtl"'],
@@ -348,6 +365,71 @@ describe(`in ${firefox ? 'Firefox' : 'Chrome'}`, { skip: !browser, concurrency: 
     });
   }
 
+  it('edges bend the light in Chromium, and other browsers keep plain glass', async () => {
+    const page = await open(
+      `<div id="glass" class="lg-glass" style="--lg-radius: 30px; width: 240px; height: 60px"><span id="inner" class="lg-glass lg-pill">Inside</span></div>`,
+      {
+        css: 'body { margin: 0; background: repeating-linear-gradient(90deg, #000 0 10px, #fff 10px 20px) } #glass { --lg-filter: opacity(1); --lg-tint: transparent; box-shadow: none } #glass::before, #inner { display: none }',
+        setup: 'window.control = LG.refract(get("glass"));',
+      }
+    );
+    assert.equal(await page.evaluate(() => LG.canRefract()), !firefox);
+    if (firefox) {
+      assert.equal(await page.$eval('#glass', (el) => el.style.length), 5);
+      assert.equal(await page.$('filter'), null);
+      return page.close();
+    }
+    await page.waitForFunction(() => get('glass').style.getPropertyValue('--lg-refraction'));
+    const look = async () => (await page.screenshot({ clip: { x: 0, y: 0, width: 240, height: 60 }, encoding: 'base64' }));
+    /** Pixels that differ from the striped page, near the left edge and in the middle. */
+    const bent = async () =>
+      page.evaluate(async (picture) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${picture}`;
+        await image.decode();
+        const context = new OffscreenCanvas(240, 60).getContext('2d');
+        context.drawImage(image, 0, 0, 240, 60);
+        const wrong = (from, to) => {
+          let count = 0;
+          for (let x = from; x < to; x += 1) {
+            const expected = x % 20 < 10 ? 0 : 255;
+            if (Math.abs(context.getImageData(x, 30, 1, 1).data[0] - expected) > 80) count += 1;
+          }
+          return count;
+        };
+        return [wrong(0, 12), wrong(60, 180)];
+      }, await look());
+    const [edge, middle] = await bent();
+    assert.ok(edge >= 3, `the edge moves ${edge} pixels`);
+    assert.equal(middle, 0, 'the middle stays as it is');
+    assert.equal(await page.$eval('#inner', (el) => getComputedStyle(el).getPropertyValue('--lg-refraction')), '', 'glass inside keeps its own shape');
+    const size = () => page.$eval('filter', (el) => el.getAttribute('width'));
+    await page.evaluate(() => (get('glass').style.width = '200px'));
+    await page.waitForFunction(() => document.querySelector('filter').getAttribute('width') === '200');
+    assert.equal(await size(), '200');
+    await page.evaluate(() => control.destroy());
+    assert.equal(await page.$('filter'), null);
+    assert.deepEqual(await bent(), [0, 0]);
+    await page.close();
+  });
+
+  it('the scroll fades stretch with their height variable', async () => {
+    const page = await open('<div class="lg-fade-top"></div><div class="lg-fade-bottom"><span></span></div>');
+    const stops = () =>
+      page.evaluate(() =>
+        [['.lg-fade-top', '::after'], ['.lg-fade-bottom', '::after']].map(([selector, part]) => {
+          const image = getComputedStyle(document.querySelector(selector), part).backgroundImage;
+          return image.match(/[\d.]+px/g).map((stop) => Math.round(parseFloat(stop)));
+        })
+      );
+    const [top, bottom] = await stops();
+    assert.deepEqual([top.slice(-4), bottom.slice(-3)], [[40, 58, 84, 112], [6, 16, 28]]);
+    await page.addStyleTag({ content: ':root { --lg-fade-top-height: 56px; --lg-fade-bottom-height: 84px }' });
+    const [half, triple] = await stops();
+    assert.deepEqual([half.slice(-4), triple.slice(-3)], [[20, 29, 42, 56], [18, 48, 84]]);
+    await page.close();
+  });
+
   it('the hidden attribute hides every component', async () => {
     const page = await open(
       ['lg-glass lg-btn', 'lg-glass lg-btn lg-btn-pill', 'lg-glass lg-pill', 'lg-glass lg-input', 'lg-glass lg-tabbar', 'lg-tab', 'lg-segmented', 'lg-seg-tab', 'lg-card']
@@ -369,6 +451,126 @@ describe(`in ${firefox ? 'Firefox' : 'Chrome'}`, { skip: !browser, concurrency: 
     const page = await open('<label id="field" class="lg-glass lg-input"><input aria-label="Message"></label>');
     await page.keyboard.press('Tab');
     assert.equal(await page.$eval('#field', (el) => getComputedStyle(el).outlineStyle), 'solid');
+    await page.close();
+  });
+});
+
+// One at a time: a mouse button held down in one page stops the mouse of the others.
+describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1 }, () => {
+  for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
+    it(`the lens can be dragged to another tab, which opens once, on release (${html})`, async () => {
+      const page = await open(bar([button(), button(), button(), button()]), { html, setup: startBar });
+      await slide(page, [0, 2], false);
+      assert.deepEqual(await page.evaluate(() => seen), [], 'nothing opens while the finger is down');
+      await settle(page);
+      const held = await page.evaluate(() => {
+        const middle = (el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+        const lens = get('bar').querySelector('.lg-lens');
+        const under = [...get('bar').querySelectorAll('.lg-tab')].findIndex((tab) => tab.matches('[data-lg-under]'));
+        return [under, Math.abs(middle(lens) - middle(get('bar').querySelectorAll('.lg-tab')[2])) < 2, new DOMMatrix(getComputedStyle(lens).transform).d];
+      });
+      assert.deepEqual(held, [2, true, 1.3], 'the lens is a bubble under the finger');
+      await page.mouse.up();
+      await settle(page);
+      assert.deepEqual(await page.evaluate(() => seen), [2]);
+      assert.ok((await lensError(page)) < 1);
+      assert.equal(await page.$('[data-lg-dragging], [data-lg-under]'), null);
+      await page.close();
+    });
+  }
+
+  it('a drag ends on the nearest tab that works, and on none if it comes back', async () => {
+    const page = await open(bar([button(), button(), button('disabled'), button('aria-disabled="true"')]), { setup: startBar });
+    await slide(page, [0, 3]);
+    await slide(page, [1, 0, 1]);
+    await settle(page);
+    assert.deepEqual(await page.evaluate(() => seen), [1]);
+    assert.ok((await lensError(page)) < 1);
+    await page.close();
+  });
+
+  it('dragging over links follows the one under the finger, once', async () => {
+    const links = [0, 1, 2].map((i) => `<a class="lg-tab" href="#${i}" ${i === 0 ? 'aria-current="page"' : ''}>${icon}</a>`);
+    const page = await open(bar(links, ''), {
+      setup: `${startBar} get('bar').addEventListener('click', (e) => seen.push(e.target.closest('a')?.getAttribute('href') ?? 'none'));`,
+    });
+    await slide(page, [0, 2]);
+    assert.equal(await page.evaluate(() => location.hash), '#2');
+    assert.deepEqual(await page.evaluate(() => seen), [2, '#2']);
+    await slide(page, [2, 0, 2]);
+    assert.deepEqual(await page.evaluate(() => seen), [2, '#2'], 'coming back to where it started opens nothing');
+    await page.close();
+  });
+
+  it('a cancelled drag, or a click that the page keeps for itself, puts the lens back', async () => {
+    const page = await open(bar([button(), button(), button()]), { setup: startBar });
+    await slide(page, [0, 2], false);
+    await page.evaluate(() => {
+      const tab = get('bar').querySelector('.lg-tab');
+      tab.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: 1, isPrimary: true }));
+    });
+    await page.mouse.up();
+    await settle(page);
+    assert.ok((await lensError(page)) < 1);
+    await page.evaluate(() => get('bar').lastElementChild.addEventListener('click', (e) => e.stopPropagation()));
+    await slide(page, [0, 2]);
+    await settle(page);
+    assert.deepEqual(await page.evaluate(() => [seen, get('bar').hasAttribute('data-lg-dragging')]), [[], false]);
+    assert.ok((await lensError(page)) < 1);
+    await page.close();
+  });
+
+  it('a press that barely moves is still a click, and drag: false leaves only clicks', async () => {
+    const page = await open(bar([button(), button(), button()]), { setup: startBar });
+    const [x, y] = await page.$eval('.lg-tab:last-child', (tab) => [tab.getBoundingClientRect().left + 20, tab.getBoundingClientRect().top + 20]);
+    const click = async () => {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 4, y + 3);
+      await page.mouse.up();
+    };
+    await click();
+    assert.deepEqual(await page.evaluate(() => seen), [2]);
+    await page.evaluate(() => {
+      control.setIndex(0);
+      LG.initTabBar(get('bar'), { drag: false, onChange: (i) => seen.push(i) });
+    });
+    await slide(page, [0, 2]);
+    assert.deepEqual(await page.evaluate(() => [seen, get('bar').style.touchAction]), [[2], '']);
+    await click();
+    assert.deepEqual(await page.evaluate(() => seen), [2, 2]);
+    await page.close();
+  });
+
+  it('only a held press drags, and a keyboard click right after a drag still counts', async () => {
+    const page = await open(bar([button(), button(), button()]), { setup: startBar });
+    const [x, y] = await page.$eval('.lg-tab', (tab) => [tab.getBoundingClientRect().left + 20, tab.getBoundingClientRect().top + 20]);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 200);
+    await page.mouse.up();
+    await page.mouse.move(x, y);
+    await page.mouse.move(x + 150, y);
+    assert.equal(await page.$('[data-lg-dragging]'), null, 'the button was let go outside the bar');
+    await slide(page, [0, 2]);
+    await page.focus('.lg-tab');
+    await page.keyboard.press('Enter');
+    assert.deepEqual(await page.evaluate(() => seen), [2, 0]);
+    await page.close();
+  });
+
+  it('with a finger, sideways drags the lens and the page stays still', { skip: firefox }, async () => {
+    const page = await open(`${bar([button(), button(), button()])}<div style="width:3000px;height:3000px"></div>`, { setup: startBar });
+    const finger = await page.createCDPSession();
+    const touch = (type, x, y) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const [from, to, y] = await page.$$eval('.lg-tab', (tabs) => {
+      const box = (i) => tabs[i].getBoundingClientRect();
+      return [box(0).left + 30, box(2).left + 30, box(0).top + 20];
+    });
+    await touch('touchStart', from, y);
+    for (let i = 1; i <= 10; i += 1) await touch('touchMove', from + ((to - from) * i) / 10, y);
+    await touch('touchEnd');
+    assert.deepEqual(await page.evaluate(() => [seen, scrollX, scrollY]), [[2], 0, 0]);
     await page.close();
   });
 });

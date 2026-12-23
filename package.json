@@ -1,11 +1,13 @@
 {
   "name": "liquid-glass-web",
-  "version": "1.1.0",
-  "description": "Tab bar with a travelling glass lens, segmented control and translucent surfaces for the web, inspired by iOS 26 Liquid Glass. Plain CSS and JavaScript, no dependencies.",
+  "version": "1.2.0",
+  "description": "Tab bar with a glass lens that travels and slides under a finger, segmented control and translucent surfaces for the web, inspired by iOS 26 Liquid Glass. Plain CSS and JavaScript, no dependencies.",
   "keywords": [
     "liquid-glass",
     "ios-26",
     "glassmorphism",
+    "refraction",
+    "backdrop-filter",
     "css",
     "tab-bar",
     "segmented-control",

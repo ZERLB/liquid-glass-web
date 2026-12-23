@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 (2026-12-23)
+
+### Added
+
+- Press the lens and slide it to another tab, with a finger, a pen or a mouse. The tab opens on release. `drag: false` turns it off.
+- `refract(element)` bends the light at the edges of the glass in Chrome, Edge and other browsers based on Chromium. `canRefract()` tells whether the browser can do it.
+- `--lg-fade-bottom-opacity`, for a stronger fade when text scrolls behind the tab bar.
+
+### Changed
+
+- A sideways swipe that starts on the tab bar moves the lens instead of scrolling the page.
+
+### Fixed
+
+- `--lg-fade-top-height` and `--lg-fade-bottom-height` stretch the whole fade. The gradients kept their old size, so a taller fade stopped short and a shorter one was cut.
+- With reduced transparency, the scroll fades no longer blur the page.
+
 ## 1.1.0 (2026-12-21)
 
 ### Fixed
