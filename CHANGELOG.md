@@ -6,6 +6,7 @@
 
 - With `minimize`, a page that marks the section on screen with `moveTo()` no longer opens the bar at every step. `moveTo()` changes the tab and leaves the bar as it is, as `setIndex()` did.
 - With `minimize`, the bar works in a page without a doctype whose body scrolls. It used to stop with an error.
+- `minimize` leaves the bar where the CSS of your page puts it. A bar placed with `.lg-tabbar { … }` went back to the middle.
 
 ## 1.3.0 (2026-12-23)
 

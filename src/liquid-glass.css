@@ -707,8 +707,9 @@
 }
 
 /* With `minimize`, scrolling down leaves only the active tab, at the start of the place the bar had.
-   The tabs share the width by flex-grow, which can be animated, instead of by columns. */
-.lg-tabbar[data-lg-minimizes] {
+   The tabs share the width by flex-grow, which can be animated, instead of by columns.
+   :where() keeps this as weak as .lg-tabbar, so a page can still place its bar with that class. */
+.lg-tabbar:where([data-lg-minimizes]) {
   display: flex;
   inset-inline: max(var(--lg-tabbar-margin), calc(50% - var(--lg-tabbar-max-width) / 2)) auto;
   margin-inline: 0;

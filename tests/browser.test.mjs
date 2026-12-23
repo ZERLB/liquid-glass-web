@@ -374,6 +374,22 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     }
     await page.close();
   });
+  it('minimize leaves the bar where the CSS of the page puts it', async () => {
+    const page = await open(`${bar([button(), button(), button()])}<div style="height:4000px"></div>`, {
+      css: '.lg-tabbar { inset-inline: auto 24px; width: 300px }',
+      setup: `LG.initTabBar(get('bar'), { minimize: true });`,
+    });
+    const place = () =>
+      page.$eval('#bar', (el) => {
+        const { right, width } = el.getBoundingClientRect();
+        return [document.documentElement.clientWidth - right, width];
+      });
+    assert.deepEqual(await place(), [24, 300]);
+    await scrolledTo(page, 300);
+    await settle(page);
+    assert.deepEqual(await place(), [24, 48]);
+    await page.close();
+  });
 
 
 
