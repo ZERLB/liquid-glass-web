@@ -758,6 +758,8 @@
   border: 0.5px solid var(--lg-card-border);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
   box-sizing: border-box;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .lg-segmented::-webkit-scrollbar {
@@ -806,6 +808,24 @@
 
 .lg-seg-tab:active {
   transform: scale(0.97);
+}
+
+/* While a finger drags the lens, only the segment under it is lit. */
+.lg-segmented[data-lg-dragging],
+.lg-segmented[data-lg-dragging] .lg-seg-tab {
+  cursor: grabbing;
+}
+
+[data-lg-dragging] .lg-seg-tab:not([data-lg-under]) {
+  color: var(--lg-ink-muted);
+}
+
+[data-lg-dragging] .lg-seg-tab[data-lg-under] {
+  color: var(--lg-ink);
+}
+
+[data-lg-dragging] .lg-seg-lens {
+  transform: translateX(var(--lg-seg-x, 0px)) scale(1.03, 1.1);
 }
 
 /* The same as in the tab bar: the active segment is marked before the script runs. */
@@ -1014,6 +1034,9 @@
   }
   .lg-switch:enabled:active::before {
     scale: none;
+  }
+  [data-lg-dragging] .lg-seg-lens {
+    transform: translateX(var(--lg-seg-x, 0px));
   }
   .lg-tabbar[data-lg-dragging],
   [data-lg-under] svg {

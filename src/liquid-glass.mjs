@@ -393,48 +393,58 @@ function stopDragging(bar) {
   markUnder(bar, null);
 }
 
-/** Press and slide, as on iOS: the lens follows the finger, and the tab under it opens on release. */
-function bindDrag(bar, options) {
+/** The lens under the finger, between the first tab and the last. */
+function followFinger(bar, clientX) {
+  const { tabs, slotCount, offsetOf } = tabBarGeometry(bar);
+  const box = bar.getBoundingClientRect();
+  const zoom = box.width / bar.offsetWidth || 1; // the bar swells while it is held
+  const slotWidth = Math.abs(offsetOf(tabs.length - 1) - offsetOf(0)) / Math.max(1, slotCount - 1);
+  const paddingLeft = parseFloat(getComputedStyle(bar).paddingLeft) || 0;
+  const x = (clientX - box.left) / zoom - paddingLeft - slotWidth / 2;
+  bar.style.setProperty('--lg-x', `${Math.max(0, Math.min(slotWidth * (slotCount - 1), x)).toFixed(2)}px`);
+}
+
+/**
+ * Press and slide, as on iOS: the lens goes with the finger, and the item under it opens on release.
+ * `canStart` says whether a press may drag now, `start` and `follow` draw the drag, and `settle` puts the lens
+ * back on the active item.
+ */
+function bindDrag(root, selector, { canStart, start, follow, settle }) {
   let press = null;
   let justDragged = false;
 
-  const follow = (clientX) => {
-    const { tabs, slotCount, offsetOf } = tabBarGeometry(bar);
-    const box = bar.getBoundingClientRect();
-    const zoom = box.width / bar.offsetWidth || 1; // the bar swells while it is held
-    const slotWidth = Math.abs(offsetOf(tabs.length - 1) - offsetOf(0)) / Math.max(1, slotCount - 1);
-    const paddingLeft = parseFloat(getComputedStyle(bar).paddingLeft) || 0;
-    const x = (clientX - box.left) / zoom - paddingLeft - slotWidth / 2;
-    bar.style.setProperty('--lg-x', `${Math.max(0, Math.min(slotWidth * (slotCount - 1), x)).toFixed(2)}px`);
+  const reachable = () => itemsOf(root, selector).filter((item) => isShown(item) && isEnabled(item));
 
-    const distance = (tab) => {
-      const { left, width } = tab.getBoundingClientRect();
+  const nearest = (clientX) => {
+    const distance = (item) => {
+      const { left, width } = item.getBoundingClientRect();
       return Math.abs(left + width / 2 - clientX);
     };
-    const reachable = tabs.filter((tab) => isShown(tab) && isEnabled(tab));
-    const under = reachable.reduce((best, tab) => (distance(tab) < distance(best) ? tab : best), reachable[0]);
-    markUnder(bar, under);
-    return under;
+    const items = reachable();
+    return items.reduce((best, item) => (distance(item) < distance(best) ? item : best), items[0]);
   };
 
   const onDown = (event) => {
-    if (!event.isPrimary || event.button !== 0 || !bar.querySelector('.lg-lens')) return;
+    if (!event.isPrimary || event.button !== 0 || !canStart()) return;
     press = { id: event.pointerId, x: event.clientX, under: null };
   };
 
   const onMove = (event) => {
     if (event.pointerId !== press?.id) return;
-    if (!press.under) {
-      if (!event.buttons) press = null; // a mouse that was let go outside the bar
-      if (!press || Math.abs(event.clientX - press.x) < DRAG_START) return;
-      if (itemsOf(bar, TAB).filter((tab) => isShown(tab) && isEnabled(tab)).length < 2) return;
-      bar.setPointerCapture(press.id);
-      stopAnimations(bar);
-      const [width, height] = bubbleScale(bar, options);
-      bar.style.setProperty('--lg-bubble-scale', `${width}, ${height}`);
-      bar.setAttribute('data-lg-dragging', '');
+    if (press.under && !isDragging(root)) {
+      press = null; // the page chose another item meanwhile
+      return;
     }
-    press.under = follow(event.clientX);
+    if (!press.under) {
+      if (!event.buttons) press = null; // a mouse that was let go outside the control
+      if (!press || Math.abs(event.clientX - press.x) < DRAG_START || reachable().length < 2) return;
+      root.setPointerCapture(press.id);
+      start();
+      root.setAttribute('data-lg-dragging', '');
+    }
+    press.under = nearest(event.clientX) ?? press.under; // the app may have taken every item away
+    markUnder(root, press.under);
+    follow(event.clientX, press.under);
   };
 
   const release = (event, open) => {
@@ -445,20 +455,18 @@ function bindDrag(bar, options) {
     // With a mouse, the browser sends its own click right after this. The drag already does that work.
     justDragged = open;
     setTimeout(() => (justDragged = false)); // with a finger there is no such click
-    const tabs = itemsOf(bar, TAB);
-    const active = tabs[currentIndex(bar)];
-    if (open && under !== active) {
-      if (bar.matches(':focus-within')) under.focus({ preventScroll: true });
+    if (open && under !== itemsOf(root, selector)[currentIndex(root)]) {
+      if (root.matches(':focus-within')) under.focus({ preventScroll: true });
       under.click(); // a real click, so links and the page's own handlers work as with a tap
     }
-    // Same tab, a cancelled gesture, or a click that the page kept for itself: back to the active tab.
-    if (isDragging(bar)) moveTabBarTo(bar, currentIndex(bar), { ...options, force: true });
+    // Same item, a cancelled gesture, or a click that the page kept for itself: back to the active item.
+    if (isDragging(root)) settle();
   };
 
   const onUp = (event) => release(event, true);
   const onCancel = (event) => release(event, false);
-  // A touched tab holds the finger until the bar takes it: losing it there is not the end of the drag.
-  const onLost = (event) => event.target === bar && release(event, false);
+  // A touched item holds the finger until the control takes it: losing it there is not the end of the drag.
+  const onLost = (event) => event.target === root && release(event, false);
 
   const onClick = (event) => {
     if (!justDragged || !event.isTrusted) return;
@@ -477,17 +485,32 @@ function bindDrag(bar, options) {
     ['lostpointercapture', onLost],
     ['dragstart', onDragStart],
   ];
-  listeners.forEach(([type, listener]) => bar.addEventListener(type, listener));
-  bar.addEventListener('click', onClick, true);
-  // Up and down still scroll the page; sideways belongs to the lens.
-  bar.style.touchAction = 'pan-y pinch-zoom';
+  listeners.forEach(([type, listener]) => root.addEventListener(type, listener));
+  root.addEventListener('click', onClick, true);
 
   return () => {
-    listeners.forEach(([type, listener]) => bar.removeEventListener(type, listener));
-    bar.removeEventListener('click', onClick, true);
-    bar.style.touchAction = '';
-    stopDragging(bar);
+    listeners.forEach(([type, listener]) => root.removeEventListener(type, listener));
+    root.removeEventListener('click', onClick, true);
+    root.style.touchAction = '';
+    stopDragging(root);
   };
+}
+
+/** Up and down still scroll the page; sideways belongs to the lens. */
+const LENS_TOUCH = 'pan-y pinch-zoom';
+
+function bindTabBarDrag(bar, options) {
+  bar.style.touchAction = LENS_TOUCH;
+  return bindDrag(bar, TAB, {
+    canStart: () => !!bar.querySelector('.lg-lens'),
+    start: () => {
+      stopAnimations(bar);
+      const [width, height] = bubbleScale(bar, options);
+      bar.style.setProperty('--lg-bubble-scale', `${width}, ${height}`);
+    },
+    follow: (clientX) => followFinger(bar, clientX),
+    settle: () => moveTabBarTo(bar, currentIndex(bar), { ...options, force: true }),
+  });
 }
 
 export function initTabBar(bar, optionsOrCallback) {
@@ -515,7 +538,7 @@ export function initTabBar(bar, optionsOrCallback) {
 
   setTabBarIndex(bar, startIndex(bar, TAB, options));
   const unbind = bindControl(bar, TAB, { select, refresh, restore });
-  const unbindDrag = options.drag === false ? null : bindDrag(bar, options);
+  const unbindDrag = options.drag === false ? null : bindTabBarDrag(bar, options);
 
   const methods = { setIndex: (index) => setTabBarIndex(bar, index), moveTo: select, refresh };
   return register(bar, methods, () => {
@@ -529,9 +552,13 @@ export function initTabBar(bar, optionsOrCallback) {
    Segmented control (segments as wide as their label, lens at --lg-seg-x / --lg-seg-w)
    ============================================================================ */
 
+function trackScrolls(track) {
+  return track.scrollWidth > track.clientWidth;
+}
+
 /** Bring a segment into view by scrolling the track itself; scrollIntoView() would move the page too. */
 function revealSegment(track, segment, behavior) {
-  if (track.scrollWidth <= track.clientWidth) return;
+  if (!trackScrolls(track)) return;
   const margin = 4;
   const start = segment.offsetLeft - margin;
   const end = segment.offsetLeft + segment.offsetWidth + margin;
@@ -539,6 +566,11 @@ function revealSegment(track, segment, behavior) {
   if (start < left) left = start;
   else if (end > left + track.clientWidth) left = end - track.clientWidth;
   if (left !== track.scrollLeft) track.scrollTo({ left, behavior });
+}
+
+function placeSegmentLens(track, segment) {
+  track.style.setProperty('--lg-seg-x', `${segment.offsetLeft}px`);
+  track.style.setProperty('--lg-seg-w', `${segment.offsetWidth}px`);
 }
 
 function placeSegment(track, index, behavior) {
@@ -552,8 +584,8 @@ function placeSegment(track, index, behavior) {
   if (appearing) lens.style.transition = 'none';
   track.dataset.index = String(active);
   track.setAttribute('data-lg-placed', '');
-  track.style.setProperty('--lg-seg-x', `${segment.offsetLeft}px`);
-  track.style.setProperty('--lg-seg-w', `${segment.offsetWidth}px`);
+  stopDragging(track);
+  placeSegmentLens(track, segment);
   if (appearing) {
     void lens.offsetWidth; // apply the new place before transitions come back
     lens.style.transition = '';
@@ -580,15 +612,31 @@ export function initSegmented(track, optionsOrCallback) {
     if (after !== before) options.onChange?.(after, itemsOf(track, SEGMENT)[after] || null);
     return after;
   };
+  const restore = (index) => {
+    placeSegment(track, index, 'auto');
+    // A swipe on a track that does not fit still scrolls it.
+    if (options.drag !== false) track.style.touchAction = trackScrolls(track) ? '' : LENS_TOUCH;
+  };
   const refresh = () => {
-    placeSegment(track, currentIndex(track), 'auto');
+    if (!isDragging(track)) restore(currentIndex(track));
   };
 
-  placeSegment(track, startIndex(track, SEGMENT, options), 'auto');
-  const restore = (index) => placeSegment(track, index, 'auto');
+  restore(startIndex(track, SEGMENT, options));
   const unbind = bindControl(track, SEGMENT, { select, refresh, restore });
+  const unbindDrag =
+    options.drag === false
+      ? null
+      : bindDrag(track, SEGMENT, {
+          canStart: () => !trackScrolls(track),
+          start: () => {},
+          follow: (clientX, segment) => placeSegmentLens(track, segment),
+          settle: () => setSegmentedIndex(track, currentIndex(track)),
+        });
 
-  return register(track, { setIndex: select, refresh }, unbind);
+  return register(track, { setIndex: select, refresh }, () => {
+    unbind();
+    unbindDrag?.();
+  });
 }
 
 /* ============================================================================

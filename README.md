@@ -136,7 +136,7 @@ import { initSegmented } from 'liquid-glass-web';
 initSegmented(document.getElementById('size'), (index) => console.log(index));
 ```
 
-It accepts `initialIndex` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`.
+It accepts `initialIndex`, `drag` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`. When the options do not fit, a swipe scrolls them instead of dragging the lens.
 
 ## Switch
 
@@ -252,7 +252,7 @@ To report a bug or send a change, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 Barra de pestañas con una lente de vidrio que viaja de una a otra, control segmentado, botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
 
 - **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
-- **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. Se apaga con `drag: false`.
+- **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. También en el control segmentado. Se apaga con `drag: false`.
 - **Globos de aviso:** `<span class="lg-badge">3</span>` después del icono y su nombre. Vacío es un punto.
 - **Interruptor:** una casilla normal con la clase `lg-switch` y `role="switch"`, sin JavaScript.
 - **Orillas que doblan la luz:** en Chrome y Edge, con `refract(elemento)`. En los demás navegadores el vidrio queda liso.

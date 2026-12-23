@@ -32,6 +32,8 @@ export interface TabBarController {
 export interface SegmentedOptions {
   /** Defaults to `data-index`, then to the item already marked active in the markup, then to 0. */
   initialIndex?: number;
+  /** Let people press and slide the lens from segment to segment. A control that scrolls keeps its swipe. Default: true. */
+  drag?: boolean;
   onChange?: ChangeHandler;
 }
 

@@ -97,11 +97,11 @@ const lensError = (page) =>
     return Math.abs(middle(get('bar').querySelector('.lg-lens')) - middle(active));
   });
 
-/** Press on the first tab of the path and slide over the rest. The pointer drifts off the bar, as a finger does. */
-async function slide(page, path, release = true) {
-  const middles = await page.$$eval('.lg-tab', (tabs) =>
-    tabs.map((tab) => {
-      const box = tab.getBoundingClientRect();
+/** Press on the first item of the path and slide over the rest. The pointer drifts off the control, as a finger does. */
+async function slide(page, path, { release = true, selector = '.lg-tab' } = {}) {
+  const middles = await page.$$eval(selector, (items) =>
+    items.map((item) => {
+      const box = item.getBoundingClientRect();
       return [box.left + box.width / 2, box.top + box.height / 2];
     })
   );
@@ -624,7 +624,7 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
   for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
     it(`the lens can be dragged to another tab, which opens once, on release (${html})`, async () => {
       const page = await open(bar([button(), button(), button(), button()]), { html, setup: startBar });
-      await slide(page, [0, 2], false);
+      await slide(page, [0, 2], { release: false });
       assert.deepEqual(await page.evaluate(() => seen), [], 'nothing opens while the finger is down');
       await settle(page);
       const held = await page.evaluate(() => {
@@ -670,7 +670,7 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
     const page = await open(bar([button(), button(), button()]), {
       setup: `${startBar} addEventListener('pointerdown', (e) => (window.pointer = e.pointerId));`,
     });
-    await slide(page, [0, 2], false);
+    await slide(page, [0, 2], { release: false });
     await page.evaluate(() => {
       const tab = get('bar').querySelector('.lg-tab');
       tab.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, pointerId: pointer, isPrimary: true }));
@@ -722,6 +722,50 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
     await page.focus('.lg-tab');
     await page.keyboard.press('Enter');
     assert.deepEqual(await page.evaluate(() => seen), [2, 0]);
+    await page.close();
+  });
+
+  it('the segmented lens can be dragged too, except in a control that scrolls', async () => {
+    const page = await open(`<div style="height:100px"></div>${segmented(['One', 'A longer one', 'Three'])}`, { setup: startTrack });
+    const on = { selector: '.lg-seg-tab' };
+    const lensOn = () =>
+      page.evaluate(() => {
+        const middle = (el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
+        const lens = middle(get('track').querySelector('.lg-seg-lens'));
+        return [...get('track').querySelectorAll('.lg-seg-tab')].findIndex((segment) => Math.abs(middle(segment) - lens) < 1);
+      });
+    await slide(page, [0, 2], { ...on, release: false });
+    await settle(page);
+    assert.deepEqual([await lensOn(), await index(page, 'track'), await page.evaluate(() => seen)], [2, 0, []], 'nothing is chosen yet');
+    await page.mouse.up();
+    await settle(page);
+    assert.deepEqual([await lensOn(), await index(page, 'track'), await page.evaluate(() => seen)], [2, 2, [2]]);
+    assert.equal(await page.$('[data-lg-dragging], [data-lg-under]'), null);
+
+    await page.evaluate(() => addEventListener('error', (e) => seen.push(e.message)));
+    await slide(page, [2, 0], { ...on, release: false });
+    await page.evaluate(() => {
+      const segments = [...get('track').querySelectorAll('.lg-seg-tab')];
+      segments.forEach((segment) => (segment.disabled = true));
+      get('track').dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 9, buttons: 1 }));
+      segments.forEach((segment) => (segment.disabled = false));
+      control.setIndex(1);
+    });
+    await page.mouse.move(5, 5);
+    await page.mouse.up();
+    await settle(page);
+    assert.deepEqual([await lensOn(), await page.evaluate(() => seen)], [1, [2, 1]], 'what the page chooses meanwhile wins');
+
+    assert.equal(await page.$eval('#track', (el) => el.style.touchAction), 'pan-y pinch-zoom');
+    await page.evaluate(() => (get('track').style.width = '150px'));
+    await page.waitForFunction(() => get('track').style.touchAction === '');
+    await slide(page, [1, 0], on);
+    await page.evaluate(() => {
+      get('track').style.width = '';
+      LG.initSegmented(get('track'), { drag: false, onChange: (i) => seen.push(i) });
+    });
+    await slide(page, [1, 2], on);
+    assert.deepEqual(await page.evaluate(() => [seen, get('track').style.touchAction]), [[2, 1], '']);
     await page.close();
   });
 
