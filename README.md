@@ -6,7 +6,7 @@ A tab bar with a glass lens that travels from tab to tab and slides under a fing
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
-![The glass lens travels from tab to tab over a painting, then a segmented control switches the page to tinted glass and to the dark theme](./demo/demo.webp)
+![A finger slides the glass lens from tab to tab over a painting, then the page switches to tinted glass and to the dark theme, and the lens slides back](./demo/demo.webp)
 
 ## Install
 
