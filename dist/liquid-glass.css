@@ -95,6 +95,7 @@
   --lg-tabbar-margin: 16px;
   --lg-tabbar-max-width: 420px;
   --lg-tabbar-pad: 7.5px;
+  --lg-tabbar-min-size: 48px;
   --lg-lens-inset: 7.3px;
   --lg-lens-extra: 7.7px;
   --lg-icon-size: 24px;
@@ -622,6 +623,7 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
+  flex: 1 1 0; /* only for a bar that minimizes, which is a flex row */
   min-width: 0;
   border: 0;
   border-radius: 999px;
@@ -702,6 +704,50 @@
     inset 0 2px 2px rgba(255, 255, 255, 0.5),
     inset 0 -2px 3px rgba(0, 0, 0, 0.04),
     var(--lg-bubble-shadow);
+}
+
+/* With `minimize`, scrolling down leaves only the active tab, at the start of the place the bar had.
+   The tabs share the width by flex-grow, which can be animated, instead of by columns. */
+.lg-tabbar[data-lg-minimizes] {
+  display: flex;
+  inset-inline: max(var(--lg-tabbar-margin), calc(50% - var(--lg-tabbar-max-width) / 2)) auto;
+  margin-inline: 0;
+  transition: width 0.4s cubic-bezier(0.32, 0.72, 0, 1), height 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-lg-minimizes] .lg-tab {
+  transition: flex-grow 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s 0.12s;
+}
+
+[data-lg-minimizes] .lg-tab > span:not(.lg-badge) {
+  transition: margin-top 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s 0.12s;
+}
+
+[data-lg-minimizes] .lg-lens {
+  transition: opacity 0.2s 0.2s;
+}
+
+.lg-tabbar[data-lg-minimized] {
+  width: var(--lg-tabbar-min-size);
+  height: var(--lg-tabbar-min-size);
+}
+
+[data-lg-minimized] .lg-tab:not([aria-selected="true"], [aria-current]:not([aria-current="false"])) {
+  flex-grow: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0s;
+}
+
+[data-lg-minimized] .lg-tab > svg ~ span:not(.lg-badge) {
+  margin-top: calc(-1.25em - 2px); /* its line and the gap above it, so that the icon ends in the middle */
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+[data-lg-minimized] .lg-lens {
+  opacity: 0;
+  transition-delay: 0s;
 }
 
 /* While a finger drags the lens: the same bubble that travels between tabs. */
@@ -1037,6 +1083,10 @@
   }
   [data-lg-dragging] .lg-seg-lens {
     transform: translateX(var(--lg-seg-x, 0px));
+  }
+  .lg-tabbar[data-lg-minimizes],
+  [data-lg-minimizes] :is(.lg-tab, .lg-tab > span:not(.lg-badge)) {
+    transition: none;
   }
   .lg-tabbar[data-lg-dragging],
   [data-lg-under] svg {

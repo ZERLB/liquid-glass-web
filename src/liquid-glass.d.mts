@@ -15,6 +15,11 @@ export interface TabBarOptions {
   bubbleHeightScale?: number;
   /** Let people press and slide the lens from tab to tab. Default: true. */
   drag?: boolean;
+  /**
+   * Leave only the active tab while people scroll down, and bring the bar back when they scroll up or press it.
+   * `true` follows the page; an element follows its own scroll. Not for `.lg-tabbar-inline`. Default: false.
+   */
+  minimize?: boolean | HTMLElement;
   onChange?: ChangeHandler;
 }
 

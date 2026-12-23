@@ -1,5 +1,6 @@
 /**
- * Liquid Glass Web: tab bar with a travelling lens, segmented control, and edges that bend the light.
+ * Liquid Glass Web: tab bar with a travelling lens that makes room for the page, segmented control,
+ * and edges that bend the light.
  * No dependencies. Motion runs on the Web Animations API.
  */
 
@@ -7,6 +8,9 @@ const TAB = '.lg-tab';
 const SEGMENT = '.lg-seg-tab';
 const DEFAULT_DURATION = 400;
 const DRAG_START = 6; // pixels a press travels sideways before it drags the lens
+const MINIMIZE_AFTER = 32; // pixels scrolled down before the bar gives way
+const OPEN_AFTER = 16; // pixels scrolled up before it comes back
+const GESTURES = ['wheel', 'touchmove', 'pointerdown', 'keydown']; // what tells a person from a page that scrolls itself
 
 const runningAnimations = new WeakMap();
 const controllers = new WeakMap();
@@ -502,7 +506,7 @@ const LENS_TOUCH = 'pan-y pinch-zoom';
 function bindTabBarDrag(bar, options) {
   bar.style.touchAction = LENS_TOUCH;
   return bindDrag(bar, TAB, {
-    canStart: () => !!bar.querySelector('.lg-lens'),
+    canStart: () => !!bar.querySelector('.lg-lens') && !isMinimized(bar),
     start: () => {
       stopAnimations(bar);
       const [width, height] = bubbleScale(bar, options);
@@ -513,6 +517,72 @@ function bindTabBarDrag(bar, options) {
   });
 }
 
+/* With minimize, the bar carries data-lg-minimizes, and data-lg-minimized while only its active tab shows. */
+
+function isMinimized(bar) {
+  return bar.hasAttribute('data-lg-minimized');
+}
+
+function setMinimized(bar, on) {
+  bar.toggleAttribute('data-lg-minimized', on);
+}
+
+/** As on iOS 26: scrolling down leaves only the active tab, and scrolling up or a tap opens the bar again. */
+function bindMinimize(bar, scroller) {
+  const page = document.scrollingElement;
+  const box = scroller instanceof Element ? scroller : page;
+  const target = box === page ? window : box;
+  let last = box.scrollTop;
+  let travelled = 0; // in one direction
+  // The page scrolls itself when it loads halfway down, and when it goes to where a new tab was, at once or gliding.
+  let byItself = true;
+
+  const onGesture = () => (byItself = false);
+
+  const onScroll = () => {
+    // Phones let the page bounce past both of its ends, which looks like a change of direction.
+    const top = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight));
+    const step = top - last;
+    last = top;
+    if (byItself || step === 0 || isDragging(bar)) return;
+    travelled = Math.sign(step) === Math.sign(travelled) ? travelled + step : step;
+    if (top <= MINIMIZE_AFTER || travelled < -OPEN_AFTER) setMinimized(bar, false);
+    // Never take a tab away from someone who is moving through the bar with the keyboard.
+    else if (travelled > MINIMIZE_AFTER && !bar.querySelector(':focus-visible')) setMinimized(bar, true);
+  };
+
+  const onFocus = (event) => event.target.matches(':focus-visible') && setMinimized(bar, false);
+
+  // The tab that is left is the one already open: pressing it only opens the bar.
+  const onClick = (event) => {
+    if (!isMinimized(bar) || !itemsOf(bar, TAB)[currentIndex(bar)]?.contains(event.target)) return;
+    setMinimized(bar, false);
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  bar.setAttribute('data-lg-minimizes', '');
+  GESTURES.forEach((type) => window.addEventListener(type, onGesture, { capture: true, passive: true }));
+  target.addEventListener('scroll', onScroll, { passive: true });
+  bar.addEventListener('focusin', onFocus);
+  bar.addEventListener('click', onClick, true);
+
+  return {
+    opened: () => {
+      byItself = true;
+      travelled = 0;
+    },
+    unbind: () => {
+      GESTURES.forEach((type) => window.removeEventListener(type, onGesture, { capture: true }));
+      target.removeEventListener('scroll', onScroll);
+      bar.removeEventListener('focusin', onFocus);
+      bar.removeEventListener('click', onClick, true);
+      setMinimized(bar, false);
+      bar.removeAttribute('data-lg-minimizes');
+    },
+  };
+}
+
 export function initTabBar(bar, optionsOrCallback) {
   if (!bar) {
     return { setIndex: () => 0, moveTo: () => [], refresh: () => {}, destroy: () => {} };
@@ -520,9 +590,19 @@ export function initTabBar(bar, optionsOrCallback) {
   controllers.get(bar)?.destroy();
   const options = optionsFrom(optionsOrCallback);
 
+  let minimize = null;
+
   const select = (index) => {
     const before = currentIndex(bar);
-    const animations = moveTabBarTo(bar, index, options);
+    let animations = [];
+    if (isMinimized(bar)) {
+      // Opened by a screen reader, which still finds every tab: the lens fades in where the bar will have it.
+      setMinimized(bar, false);
+      setTabBarIndex(bar, index);
+    } else {
+      animations = moveTabBarTo(bar, index, options);
+    }
+    minimize?.opened();
     const after = currentIndex(bar);
     if (after !== before) options.onChange?.(after, itemsOf(bar, TAB)[after] || null);
     return animations;
@@ -539,11 +619,13 @@ export function initTabBar(bar, optionsOrCallback) {
   setTabBarIndex(bar, startIndex(bar, TAB, options));
   const unbind = bindControl(bar, TAB, { select, refresh, restore });
   const unbindDrag = options.drag === false ? null : bindTabBarDrag(bar, options);
+  if (options.minimize && !bar.matches('.lg-tabbar-inline')) minimize = bindMinimize(bar, options.minimize);
 
   const methods = { setIndex: (index) => setTabBarIndex(bar, index), moveTo: select, refresh };
   return register(bar, methods, () => {
     unbind();
     unbindDrag?.();
+    minimize?.unbind();
     stopAnimations(bar);
   });
 }

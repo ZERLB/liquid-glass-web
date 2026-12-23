@@ -96,6 +96,22 @@ Put the count after the icon and the label. An empty badge is a dot.
 
 Screen readers say the count with the name of the tab. A dot has nothing to say, so give that tab an `aria-label` such as “Inbox, new messages”. In a tab without an icon, put the badge inside the label. Badges also work in `.lg-btn`, `.lg-pill` and `.lg-seg-tab`.
 
+### Make room for the page
+
+With `minimize`, scrolling down leaves only the active tab, as in iOS 26. The whole bar comes back when people scroll up, press that tab or reach it with the keyboard.
+
+```js
+initTabBar(document.getElementById('tabs'), { minimize: true });
+```
+
+`true` follows the page. If an element of yours scrolls instead, pass that element. It is meant for tabs with an icon, and does nothing in a `.lg-tabbar-inline`. `setIndex` changes the tab that shows without opening the bar, for pages that mark the section on screen.
+
+While only one tab shows, the bar has the attribute `data-lg-minimized`. The demo uses it to slide its search field into the free space:
+
+```css
+:root:has(#tabs[data-lg-minimized]) .search { /* … */ }
+```
+
 ### Options
 
 The second argument of `initTabBar` is the `onChange` function or an object:
@@ -105,6 +121,7 @@ The second argument of `initTabBar` is the `onChange` function or an object:
 | `onChange(index, item)` | none | Runs after the active tab changes |
 | `initialIndex` | the tab marked active in the HTML, or the first | Where the lens starts |
 | `drag` | `true` | Press the lens and slide it: the tab under it opens on release |
+| `minimize` | `false` | Leave only the active tab while people scroll down. `true` or the element that scrolls |
 | `duration` | `400` | Length of the trip, in milliseconds |
 | `bubbleWidthScale` | `1.18` | How wide the lens gets on the way |
 | `bubbleHeightScale` | `1.3` | How tall the lens gets on the way |
@@ -218,6 +235,7 @@ Variables you set in your own `:root` win in light and in dark:
 | `--lg-tint-opacity` | `0.72` to `0.78` | `0.62` to `0.72` | Opacity of tinted glass, by component |
 | `--lg-tabbar-max-width` | `420px` | same | Width of the bar on large screens |
 | `--lg-tabbar-height` | `62px` | same | Height of the bar |
+| `--lg-tabbar-min-size` | `48px` | same | Size of the bar while only one tab shows |
 | `--lg-badge` | `#d70015` | same | Badges, under white text |
 | `--lg-switch-on` | `#248a3d` | `#2aa148` | Switch, on |
 | `--lg-switch-off` | `#8e8e93` | `#636366` | Switch, off |
@@ -253,6 +271,7 @@ Barra de pestañas con una lente de vidrio que viaja de una a otra, control segm
 
 - **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
 - **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. También en el control segmentado. Se apaga con `drag: false`.
+- **Deja lugar a la página:** con `minimize: true`, al bajar sólo queda la pestaña activa y al subir vuelve la barra completa.
 - **Globos de aviso:** `<span class="lg-badge">3</span>` después del icono y su nombre. Vacío es un punto.
 - **Interruptor:** una casilla normal con la clase `lg-switch` y `role="switch"`, sin JavaScript.
 - **Orillas que doblan la luz:** en Chrome y Edge, con `refract(elemento)`. En los demás navegadores el vidrio queda liso.

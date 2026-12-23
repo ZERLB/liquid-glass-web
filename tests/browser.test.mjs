@@ -89,6 +89,15 @@ const startTrack = `window.control = LG.initSegmented(get('track'), (i) => seen.
 const index = (page, id = 'bar') => page.$eval(`#${id}`, (el) => Number(el.dataset.index));
 const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
 
+/** Scroll the page, or `box`, as someone with a wheel would, and say whether the bar is minimized after that. */
+const scrolledTo = (page, y, box = 'html') =>
+  page.evaluate(async (y, box) => {
+    dispatchEvent(new WheelEvent('wheel'));
+    document.querySelector(box).scrollTop = y;
+    await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
+    return get('bar').hasAttribute('data-lg-minimized');
+  }, y, box);
+
 /** Pixels between the centre of the lens and the centre of the active tab. */
 const lensError = (page) =>
   page.evaluate(() => {
@@ -316,6 +325,126 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.keyboard.press('Home');
     assert.equal(await index(page), 2);
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+    await page.close();
+  });
+
+  for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
+    it(`with minimize, scrolling down leaves only the active tab, and scrolling up brings the bar back (${html})`, async () => {
+      const page = await open(bar(['One', 'Two', 'Three', 'Four'].map((label) => button('', label))) + '<div style="height:4000px"></div>', {
+        html,
+        setup: `window.control = LG.initTabBar(get('bar'), { minimize: true, initialIndex: 2 });`,
+      });
+      const states = [];
+      for (const y of [20, 60, 200, 190, 170, 240]) states.push(await scrolledTo(page, y));
+      assert.deepEqual(states, [false, true, true, true, false, true], 'it takes a bit of travel to change');
+      await settle(page);
+      const [size, margin, off, hidden] = await page.evaluate(() => {
+        const box = get('bar').getBoundingClientRect();
+        const icon = get('bar').querySelectorAll('svg')[2].getBoundingClientRect();
+        const rest = [...get('bar').querySelectorAll('.lg-tab:not([aria-selected="true"]), .lg-tab > span, .lg-lens')];
+        return [
+          [box.width, box.height],
+          document.dir === 'rtl' ? innerWidth - box.right : box.left,
+          Math.hypot(icon.x + icon.width / 2 - box.x - box.width / 2, icon.y + icon.height / 2 - box.y - box.height / 2),
+          rest.every((el) => getComputedStyle(el).opacity === '0'),
+        ];
+      });
+      assert.deepEqual([size, margin, hidden], [[48, 48], 16, true]);
+      assert.ok(off < 1, `the icon is ${off}px off the centre`);
+      assert.equal(await scrolledTo(page, 10), false, 'open at the top of the page');
+      await scrolledTo(page, 300);
+      await page.evaluate(() => control.destroy());
+      assert.deepEqual(await page.evaluate(() => [...get('bar').attributes].filter(({ name }) => name.includes('minimize'))), []);
+      assert.equal(await scrolledTo(page, 600), false);
+      await page.close();
+    });
+  }
+
+  it('minimize changes nothing while the bar is open, at any width', async () => {
+    const page = await open(bar([button('', 'One'), button('', 'A much longer label'), button('hidden'), button()]), { width: 320 });
+    const boxes = () =>
+      page.$$eval('#bar, #bar *', (els) => els.map((el) => (({ x, y, width, height }) => [x, y, width, height].map(Math.round))(el.getBoundingClientRect())));
+    for (const width of [320, 452, 1000]) {
+      await page.setViewport({ width, height: 800 });
+      await page.evaluate(() => (window.control = LG.initTabBar(get('bar'))));
+      const plain = await boxes();
+      await page.evaluate(() => (window.control = LG.initTabBar(get('bar'), { minimize: true })));
+      assert.deepEqual(await boxes(), plain, `${width}px`);
+      assert.equal(await page.evaluate(() => document.getAnimations().length), 0);
+    }
+    await page.close();
+  });
+
+  it('with minimize, pressing the tab that is left opens the bar and nothing else', async () => {
+    const links = [0, 1, 2].map((i) => `<a class="lg-tab" href="#${i}" ${i === 1 ? 'aria-current="page"' : ''}>${icon}</a>`);
+    const page = await open(`${bar(links, '')}<div style="height:4000px"></div>`, {
+      setup: `window.control = LG.initTabBar(get('bar'), { minimize: true }); addEventListener('click', (e) => seen.push(e.target.closest('a')?.hash));`,
+    });
+    assert.equal(await scrolledTo(page, 300), true);
+    const shown = () => page.$$eval('.lg-tab', (tabs) => [get('bar').offsetWidth, ...tabs.map((tab) => Number(getComputedStyle(tab).opacity))]);
+    await page.evaluate(() => control.setIndex(0));
+    await settle(page);
+    assert.deepEqual(await shown(), [48, 1, 0, 0], 'setIndex changes the tab that shows, and the bar stays small');
+    await page.evaluate(() => control.setIndex(1));
+    await settle(page);
+    await page.click('#bar');
+    await settle(page);
+    assert.deepEqual(await page.evaluate(() => [get('bar').hasAttribute('data-lg-minimized'), location.hash, seen]), [false, '', []]);
+    await page.click('a:nth-of-type(3)');
+    assert.deepEqual(await page.evaluate(() => [location.hash, seen]), ['#2', ['#2']]);
+    await page.close();
+  });
+
+  for (const behavior of ['auto', 'smooth']) {
+    it(`with minimize, a page that scrolls itself leaves the bar open (scroll-behavior: ${behavior})`, async () => {
+      const page = await open(`${bar([button(), button()])}<div style="height:4000px"></div>`, {
+        css: `html { scroll-behavior: ${behavior} }`,
+        setup: `LG.initTabBar(get('bar'), { minimize: true, onChange: () => scrollTo(0, 900) }); scrollTo(0, 300);`,
+      });
+      const at = async (y) => {
+        await page.waitForFunction((y) => scrollY === y, {}, y);
+        await page.evaluate(() => new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next))));
+        return page.$eval('#bar', (el) => el.hasAttribute('data-lg-minimized'));
+      };
+      assert.equal(await at(300), false, 'it opened halfway down');
+      await page.click('.lg-tab:last-child');
+      assert.equal(await at(900), false, 'it went to where the new tab was');
+      await page.addStyleTag({ content: 'html { scroll-behavior: auto }' });
+      assert.equal(await scrolledTo(page, 940), true);
+      await page.close();
+    });
+  }
+
+  it('with minimize, the keyboard and a screen reader find the whole bar', async () => {
+    const page = await open(`${bar([button(), button(), button()])}<div style="height:4000px"></div>`, {
+      setup: `LG.initTabBar(get('bar'), { minimize: true, onChange: (i) => seen.push(i) });`,
+    });
+    assert.equal(await scrolledTo(page, 300), true);
+    await page.evaluate(() => get('bar').lastElementChild.click()); // as a screen reader does
+    await settle(page);
+    assert.deepEqual(await page.evaluate(() => [seen, get('bar').hasAttribute('data-lg-minimized')]), [[2], false]);
+    assert.ok((await lensError(page)) < 1);
+    await scrolledTo(page, 340);
+    assert.equal(await scrolledTo(page, 400), true);
+    await page.keyboard.press('Tab');
+    assert.equal(await scrolledTo(page, 700), false, 'it stays open while the focus is in it');
+    await page.keyboard.press('ArrowLeft');
+    assert.equal(await index(page), 1);
+    await page.close();
+  });
+
+  it('minimize follows the element that scrolls, shrinks at once with reduced motion, and is not for a bar in the page', async () => {
+    const page = await open(`${bar([button(), button()])}<div id="box" style="height:300px;overflow:auto"><div style="height:2000px"></div></div>`, {
+      setup: `LG.initTabBar(get('bar'), { minimize: get('box') });`,
+      media: 'prefers-reduced-motion: reduce',
+    });
+    assert.equal(await scrolledTo(page, 200, '#box'), true);
+    assert.equal(await page.evaluate(() => get('bar').offsetWidth), 48);
+    await page.evaluate(() => {
+      get('bar').classList.add('lg-tabbar-inline');
+      LG.initTabBar(get('bar'), { minimize: get('box') });
+    });
+    assert.equal(await scrolledTo(page, 600, '#box'), false);
     await page.close();
   });
 

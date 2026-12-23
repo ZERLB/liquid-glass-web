@@ -4,6 +4,7 @@
 
 ### Added
 
+- `minimize: true`: scrolling down leaves only the active tab, and scrolling up, pressing it or reaching it with the keyboard brings the bar back, as in iOS 26. The bar carries `data-lg-minimized` meanwhile, so the page can use the space.
 - `.lg-badge`: a count, or a dot when it is empty, on the icon of a tab or a button.
 - `.lg-switch`: a glass switch on a native checkbox, with no script.
 - The lens of the segmented control slides under a finger too. `drag: false` turns it off, and a control that scrolls keeps its swipe.
