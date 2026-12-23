@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+### Changed
+
+- `refract()` draws a smaller map, and only when the height or the corners of an element change. A wider element costs nothing.
+
 ### Fixed
 
+- While a glass element grew, its blur and its bent edges stopped short of its end.
 - Links between pages: coming back with the browser's Back button leaves the lens and `aria-current` on the page you are on, not on the one you came back from.
 - A link that opens a new tab, saves a file or calls a phone (`target="_blank"`, `download`, `tel:`, `mailto:`) no longer moves the lens: the page you are on has not changed.
 - The active tab and the active segment are marked from the first paint, also without JavaScript. The lens used to start on the first tab, cut short, and jump to its place when the script arrived.

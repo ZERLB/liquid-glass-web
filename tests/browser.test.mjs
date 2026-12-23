@@ -475,6 +475,26 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  it('the bent edges keep up with an element that changes size', { skip: firefox }, async () => {
+    const page = await open('<div id="glass" class="lg-glass" style="width: 100px; height: 60px"></div>', { setup: 'LG.refract(get("glass"));' });
+    await page.waitForFunction(() => get('glass').style.getPropertyValue('--lg-refraction'));
+    const look = (style) =>
+      page.evaluate(async (style) => {
+        Object.assign(get('glass').style, style);
+        await new Promise((next) => requestAnimationFrame(() => setTimeout(next))); // right after the frame that shows it
+        const [filter, ...parts] = document.querySelectorAll('filter, feImage');
+        const box = (el) => ['x', 'width', 'height'].map((name) => Number(el.getAttribute(name)));
+        return { boxes: [box(filter), ...parts.map(box)], pictures: parts.map((part) => part.getAttribute('href')).join() };
+      }, style);
+    const small = await look({});
+    const wide = await look({ width: '300px' });
+    assert.deepEqual(wide.boxes, [[0, 300, 60], [0, 300, 60], [0, 30, 60], [270, 30, 60]]);
+    assert.equal(wide.pictures, small.pictures, 'a wider element needs no new pictures');
+    assert.deepEqual((await look({ height: '90px' })).boxes, [[0, 300, 90], [0, 300, 90], [0, 45, 90], [255, 45, 90]]);
+    await page.waitForFunction((before) => document.querySelector('feImage').getAttribute('href') !== before, {}, wide.pictures.split(',data:')[0]);
+    await page.close();
+  });
+
   it('works inside a web component and under a strict Content Security Policy', async () => {
     const page = await open('<div id="component"></div>', {
       head: `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'nonce-test'; style-src 'self' 'nonce-test'; img-src data:">`,

@@ -602,15 +602,18 @@ export function canRefract() {
   return typeof navigator !== 'undefined' && !!navigator.userAgentData?.brands?.some(({ brand }) => brand === 'Chromium');
 }
 
-/** Red moves the picture sideways and green up or down; 128 leaves it in place. */
-function edgeMap(width, height, radius, depth) {
+/**
+ * Columns `from` to `to` of the map for an element of this shape. Red moves the picture sideways and green
+ * up or down; 128 leaves it in place.
+ */
+function edgeMap({ width, height, radius, bevel }, from, to) {
   const canvas = document.createElement('canvas');
-  canvas.width = width;
+  canvas.width = to - from;
   canvas.height = height;
   const context = canvas.getContext('2d');
-  const image = context.createImageData(width, height);
+  const image = context.createImageData(canvas.width, height);
   for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
+    for (let x = from; x < to; x += 1) {
       const fromCentreX = x + 0.5 - width / 2;
       const fromCentreY = y + 0.5 - height / 2;
       const cornerX = Math.abs(fromCentreX) - (width / 2 - radius);
@@ -619,9 +622,10 @@ function edgeMap(width, height, radius, depth) {
       const reach = inCorner ? Math.hypot(cornerX, cornerY) : Math.max(cornerX, cornerY);
       const towardsX = (inCorner ? cornerX / reach : Number(cornerX > cornerY)) * Math.sign(fromCentreX);
       const towardsY = (inCorner ? cornerY / reach : Number(cornerX <= cornerY)) * Math.sign(fromCentreY);
-      const slope = Math.min(1, Math.max(0, 1 - (radius - reach) / depth)); // 0 inside, 1 on the edge
+      const slope = Math.min(1, Math.max(0, 1 - (radius - reach) / bevel)); // 0 inside, 1 on the edge
       const bend = 1 - Math.sqrt(1 - slope * slope); // the profile of a round bevel
-      image.data.set([128 - towardsX * bend * 127, 128 - towardsY * bend * 127, 128, 255], (y * width + x) * 4);
+      const at = (y * canvas.width + x - from) * 4;
+      image.data.set([128 - towardsX * bend * 127, 128 - towardsY * bend * 127, 128, 255], at);
     }
   }
   context.putImageData(image, 0, 0);
@@ -641,36 +645,61 @@ export function refract(el, { depth = 12, strength = 24 } = {}) {
   const host = svgElement('svg', { width: 0, height: 0, 'aria-hidden': 'true' });
   host.style.position = 'absolute'; // set from here: a strict Content Security Policy blocks style attributes
   const filter = svgElement('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
-  const map = svgElement('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' });
+  // One column of the middle fills the width and both ends lie on top, so a wider element needs no new pictures.
+  const parts = ['middle', 'left', 'right'].map((result) =>
+    svgElement('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result })
+  );
+  const map = svgElement('feMerge', { result: 'map' });
+  map.append(...parts.map((part) => svgElement('feMergeNode', { in: part.getAttribute('result') })));
   const bend = svgElement('feDisplacementMap', {
     in: 'SourceGraphic', in2: 'map', scale: 2 * strength, xChannelSelector: 'R', yChannelSelector: 'G',
   });
-  filter.append(map, bend);
+  filter.append(...parts, map, bend);
   host.append(filter);
   // url(#…) is looked up in the tree of the element, which inside a web component is not the document.
   const tree = el.getRootNode();
   (tree instanceof ShadowRoot ? tree : document.body).append(host);
 
-  let shape = '';
-  const refresh = async () => {
+  let drawn = ''; // the shape that the pictures are for
+  let wanted = '';
+  let timer;
+
+  const draw = async (shape, end) => {
+    const { width } = shape;
+    const pictures = [[Math.floor(width / 2), Math.floor(width / 2) + 1], [0, end], [width - end, width]].map((columns) => {
+      const picture = new Image();
+      picture.src = edgeMap(shape, ...columns);
+      return picture;
+    });
+    const now = wanted;
+    // A filter without its map would blank the glass for a moment.
+    await Promise.all(pictures.map((picture) => picture.decode().catch(() => {})));
+    if (now !== wanted) return;
+    drawn = now;
+    parts.forEach((part, i) => part.setAttribute('href', pictures[i].src));
+    el.style.setProperty('--lg-refraction', `url(#${id})`);
+  };
+
+  const refresh = () => {
     const width = el.offsetWidth;
     const height = el.offsetHeight;
     if (!width || !height) return;
     const radius = Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, width / 2, height / 2);
-    const now = [width, height, radius].join();
-    if (now === shape) return;
-    shape = now;
-    const href = edgeMap(width, height, radius, Math.min(depth, height / 2));
-    const picture = new Image();
-    picture.src = href;
-    await picture.decode().catch(() => {}); // a filter without its map would blank the glass for a moment
-    if (now !== shape) return;
-    for (const part of [filter, map]) {
-      part.setAttribute('width', width);
-      part.setAttribute('height', height);
-    }
-    map.setAttribute('href', href);
-    el.style.setProperty('--lg-refraction', `url(#${id})`);
+    const bevel = Math.min(depth, width / 2, height / 2);
+    const end = Math.ceil(Math.max(radius, bevel));
+    // In the same frame as the element, or the glass would end before it does while it grows.
+    [filter, ...parts].forEach((part) => part.setAttribute('height', height));
+    [filter, parts[0]].forEach((part) => part.setAttribute('width', width));
+    parts.slice(1).forEach((part) => part.setAttribute('width', end));
+    parts[2].setAttribute('x', width - end);
+
+    const shape = [height, radius, bevel].join();
+    if (shape === wanted) return;
+    wanted = shape;
+    clearTimeout(timer);
+    if (shape === drawn) return;
+    // The pictures it has, stretched, will do until the size settles.
+    timer = setTimeout(draw, drawn ? 100 : 0, { width, height, radius, bevel }, end);
   };
   const sizes = new ResizeObserver(refresh);
   sizes.observe(el);
@@ -680,7 +709,8 @@ export function refract(el, { depth = 12, strength = 24 } = {}) {
     refresh,
     destroy: () => {
       sizes.disconnect();
-      shape = 'gone';
+      clearTimeout(timer);
+      wanted = 'gone';
       host.remove();
       el.style.removeProperty('--lg-refraction');
     },
