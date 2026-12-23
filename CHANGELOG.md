@@ -6,6 +6,7 @@
 
 - Links between pages: coming back with the browser's Back button leaves the lens and `aria-current` on the page you are on, not on the one you came back from.
 - A link that opens a new tab, saves a file or calls a phone (`target="_blank"`, `download`, `tel:`, `mailto:`) no longer moves the lens: the page you are on has not changed.
+- Printing a page, or saving it as PDF: the floating bar and the scroll fades no longer cover the text of every sheet.
 
 ## 1.2.0 (2026-12-23)
 

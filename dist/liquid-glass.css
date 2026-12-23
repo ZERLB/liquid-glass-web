@@ -834,3 +834,12 @@
     transition: none;
   }
 }
+
+/* On paper a fixed element repeats on every sheet, on top of the text. */
+@media print {
+  .lg-tabbar:not(.lg-tabbar-inline),
+  .lg-fade-top,
+  .lg-fade-bottom {
+    display: none;
+  }
+}

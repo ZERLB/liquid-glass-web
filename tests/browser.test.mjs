@@ -474,6 +474,17 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  it('nothing that floats is printed over the text', { skip: firefox }, async () => {
+    const page = await open(
+      `<p>Text</p>${bar([button()])}<div class="lg-glass lg-tabbar lg-tabbar-inline">In the page</div><div class="lg-fade-top"></div><div class="lg-fade-bottom"><span></span></div>`
+    );
+    const shown = () => page.$$eval('.lg-tabbar, [class^="lg-fade"]', (els) => els.filter((el) => el.checkVisibility()).map((el) => el.className));
+    assert.equal((await shown()).length, 4);
+    await page.emulateMediaType('print');
+    assert.deepEqual(await shown(), ['lg-glass lg-tabbar lg-tabbar-inline']);
+    await page.close();
+  });
+
   it('the active item is outlined in Windows contrast themes', async () => {
     const page = await open(bar([button(), button()]) + segmented(['One', 'Two']), { media: 'forced-colors: active' });
     const borders = await page.$$eval('.lg-lens-fill, .lg-seg-lens', (els) => els.map((el) => getComputedStyle(el).borderTopWidth));
