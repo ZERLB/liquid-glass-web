@@ -33,6 +33,25 @@ test('system dark and forced dark share every token', () => {
   assert.equal(tinted(':root:not([data-lg-theme="light"])'), tinted(':root[data-lg-theme="dark"]'));
 });
 
+test('badges and switches stand out from the page, and the white on them stands out too', () => {
+  const colors = (selector) => Object.fromEntries([...declarations(selector).matchAll(/(--[\w-]+): (#\w{6})/g)].map(([, name, color]) => [name, color]));
+  const luminance = (color) => {
+    const [r, g, b] = color.match(/\w\w/g).map((pair) => parseInt(pair, 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (...pair) => {
+    const [dark, light] = pair.map(luminance).sort((a, b) => a - b);
+    return (light + 0.05) / (dark + 0.05);
+  };
+  const light = colors(':where(:root) {');
+  for (const theme of [light, { ...light, ...colors(':where(:root[data-lg-theme="dark"]) {') }]) {
+    for (const [name, onTop] of [['--lg-badge', 4.5], ['--lg-switch-on', 3], ['--lg-switch-off', 3]]) {
+      assert.ok(contrast(theme[name], theme['--lg-bg']) >= 3, `${name} ${theme[name]} on ${theme['--lg-bg']}`);
+      assert.ok(contrast(theme[name], '#ffffff') >= onTop, `white on ${name} ${theme[name]}`);
+    }
+  }
+});
+
 test('tokens carry no specificity, so a page can override them', () => {
   const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g);
   for (const [, selector, body] of rules) {

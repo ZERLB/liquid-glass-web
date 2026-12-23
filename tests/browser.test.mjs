@@ -319,6 +319,49 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
+    it(`a badge sits on the corner of the icon and moves nothing (${html})`, async () => {
+      const page = await open(bar([button('', 'Inbox'), button()]), { html, setup: startBar });
+      const boxes = () => page.$$eval('.lg-tab > svg, .lg-tab > span:not(.lg-badge)', (els) => els.map((el) => JSON.stringify(el.getBoundingClientRect())));
+      const plain = await boxes();
+      for (const text of ['3', '99+', '']) {
+        const corners = await page.$$eval('.lg-tab', (tabs, text) =>
+          tabs.map((tab) => {
+            tab.querySelector('.lg-badge')?.remove();
+            const badge = tab.appendChild(Object.assign(document.createElement('span'), { className: 'lg-badge', textContent: text }));
+            const [mark, icon] = [badge, tab.querySelector('svg')].map((el) => el.getBoundingClientRect());
+            const x = document.dir === 'rtl' ? icon.left : icon.right;
+            return mark.left < x && x < mark.right && mark.top < icon.top && icon.top < mark.bottom;
+          }), text);
+        assert.deepEqual(corners, [true, true], `"${text}" is on the corner`);
+        assert.deepEqual(await boxes(), plain);
+      }
+      await page.close();
+    });
+
+    it(`the switch is a checkbox that works on its own (${html})`, async () => {
+      const page = await open('<label><span id="text">Sound</span> <input id="sound" class="lg-switch" type="checkbox" role="switch"></label>', { html });
+      const state = () =>
+        page.$eval('#sound', (el) => {
+          const thumb = getComputedStyle(el, '::before');
+          return [el.checked, document.dir === 'rtl' ? thumb.right : thumb.left];
+        });
+      assert.deepEqual(await state(), [false, '2px']);
+      await page.keyboard.press('Tab');
+      assert.equal(await page.$eval('#sound', (el) => getComputedStyle(el).outlineStyle), 'solid');
+      await page.keyboard.press('Space');
+      await settle(page);
+      assert.deepEqual(await state(), [true, '23px']);
+      await page.click('#text');
+      await settle(page);
+      assert.deepEqual(await state(), [false, '2px']);
+      const [x, y] = await page.$eval('#sound', (el) => [el.getBoundingClientRect().left + 30, el.getBoundingClientRect().top - 6]);
+      await page.mouse.click(x, y);
+      assert.equal((await state())[0], true, 'a finger may land a little above it');
+      await page.close();
+    });
+  }
+
   it('copes with no element, no tabs, no lens and odd indexes', async () => {
     const page = await open(`${bar([])}<div id="plain">${button()}${button()}${button()}</div>`);
     const result = await page.evaluate(() => {
@@ -539,7 +582,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
 
   it('the hidden attribute hides every component', async () => {
     const page = await open(
-      ['lg-glass lg-btn', 'lg-glass lg-btn lg-btn-pill', 'lg-glass lg-pill', 'lg-glass lg-input', 'lg-glass lg-tabbar', 'lg-tab', 'lg-segmented', 'lg-seg-tab', 'lg-card']
+      ['lg-glass lg-btn', 'lg-glass lg-btn lg-btn-pill', 'lg-glass lg-pill', 'lg-glass lg-input', 'lg-glass lg-tabbar', 'lg-tab', 'lg-segmented', 'lg-seg-tab', 'lg-badge', 'lg-switch', 'lg-card']
         .map((name) => `<div class="${name}" hidden>x</div>`)
         .join('')
     );

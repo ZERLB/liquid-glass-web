@@ -82,6 +82,20 @@ Use links inside a `<nav>`, without roles. The lens starts on the one marked as 
 </nav>
 ```
 
+### Badges
+
+Put the count after the icon and the label. An empty badge is a dot.
+
+```html
+<button class="lg-tab" type="button" role="tab" aria-selected="false">
+  <svg aria-hidden="true">…</svg>
+  <span>Inbox</span>
+  <span class="lg-badge">3</span>
+</button>
+```
+
+Screen readers say the count with the name of the tab. A dot has nothing to say, so give that tab an `aria-label` such as “Inbox, new messages”. In a tab without an icon, put the badge inside the label. Badges also work in `.lg-btn`, `.lg-pill` and `.lg-seg-tab`.
+
 ### Options
 
 The second argument of `initTabBar` is the `onChange` function or an object:
@@ -123,6 +137,17 @@ initSegmented(document.getElementById('size'), (index) => console.log(index));
 ```
 
 It accepts `initialIndex` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`.
+
+## Switch
+
+```html
+<label>
+  Sound
+  <input class="lg-switch" type="checkbox" role="switch" checked>
+</label>
+```
+
+It is a checkbox, so it needs no script, works with the keyboard and goes along with its form.
 
 ## Bent edges
 
@@ -169,6 +194,7 @@ The bottom one is thin, for pages of pictures. When text scrolls behind the tab 
 | `role="radio"` | `aria-checked` | One Tab stop. The four arrows, Home and End |
 | Link | `aria-current="page"` | Every link is a Tab stop |
 | Segment without a role | `aria-pressed` | Every button is a Tab stop |
+| Switch | `checked`, by the browser | One Tab stop. Space |
 
 Left and Right follow the reading direction. The styles also respond to reduced motion, reduced transparency, more contrast and Windows contrast themes, and use solid surfaces where `backdrop-filter` is missing.
 
@@ -192,6 +218,9 @@ Variables you set in your own `:root` win in light and in dark:
 | `--lg-tint-opacity` | `0.72` to `0.78` | `0.62` to `0.72` | Opacity of tinted glass, by component |
 | `--lg-tabbar-max-width` | `420px` | same | Width of the bar on large screens |
 | `--lg-tabbar-height` | `62px` | same | Height of the bar |
+| `--lg-badge` | `#d70015` | same | Badges, under white text |
+| `--lg-switch-on` | `#248a3d` | `#2aa148` | Switch, on |
+| `--lg-switch-off` | `#8e8e93` | `#636366` | Switch, off |
 | `--lg-fade-top-height` | `112px` | same | Height of the top fade |
 | `--lg-fade-bottom-height` | `28px` | same | Height of the bottom fade |
 | `--lg-fade-bottom-opacity` | `0.48` | same | Strength of the bottom fade, from 0 to 1 |
@@ -224,6 +253,8 @@ Barra de pestañas con una lente de vidrio que viaja de una a otra, control segm
 
 - **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
 - **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. Se apaga con `drag: false`.
+- **Globos de aviso:** `<span class="lg-badge">3</span>` después del icono y su nombre. Vacío es un punto.
+- **Interruptor:** una casilla normal con la clase `lg-switch` y `role="switch"`, sin JavaScript.
 - **Orillas que doblan la luz:** en Chrome y Edge, con `refract(elemento)`. En los demás navegadores el vidrio queda liso.
 - **Vidrio claro o esmerilado:** el claro deja ver el fondo. Sobre fotos o con letras chicas conviene `data-lg-variant="tinted"`.
 - **Tema:** sigue al del sistema. Si tu página sólo tiene diseño claro, pon `data-lg-theme="light"`.

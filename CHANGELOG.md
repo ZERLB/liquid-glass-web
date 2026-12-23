@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- `.lg-badge`: a count, or a dot when it is empty, on the icon of a tab or a button.
+- `.lg-switch`: a glass switch on a native checkbox, with no script.
+
 ### Changed
 
 - `refract()` draws a smaller map, and only when the height or the corners of an element change. A wider element costs nothing.
