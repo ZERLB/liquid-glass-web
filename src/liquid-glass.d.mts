@@ -18,6 +18,7 @@ export interface TabBarOptions {
   /**
    * Leave only the active tab while people scroll down, and bring the bar back when they scroll up or press it.
    * `true` follows the page; an element follows its own scroll. Not for `.lg-tabbar-inline`. Default: false.
+   * `setIndex` and `moveTo` change the tab and leave the bar as it is, small or whole.
    */
   minimize?: boolean | HTMLElement;
   onChange?: ChangeHandler;

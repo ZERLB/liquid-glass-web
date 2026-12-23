@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- With `minimize`, a page that marks the section on screen with `moveTo()` no longer opens the bar at every step. `moveTo()` changes the tab and leaves the bar as it is, as `setIndex()` did.
+
 ## 1.3.0 (2026-12-23)
 
 ### Added

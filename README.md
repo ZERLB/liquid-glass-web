@@ -104,7 +104,7 @@ With `minimize`, scrolling down leaves only the active tab, as in iOS 26. The wh
 initTabBar(document.getElementById('tabs'), { minimize: true });
 ```
 
-`true` follows the page. If an element of yours scrolls instead, pass that element. It is meant for tabs with an icon, and does nothing in a `.lg-tabbar-inline`. `setIndex` changes the tab that shows without opening the bar, for pages that mark the section on screen.
+`true` follows the page. If an element of yours scrolls instead, pass that element. It is meant for tabs with an icon, and does nothing in a `.lg-tabbar-inline`. When your page changes the tab itself, for example to mark the section on screen, the bar stays as it is.
 
 While only one tab shows, the bar has the attribute `data-lg-minimized`. The demo uses it to slide its search field into the free space:
 

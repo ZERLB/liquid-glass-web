@@ -375,6 +375,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+
   it('with minimize, pressing the tab that is left opens the bar and nothing else', async () => {
     const links = [0, 1, 2].map((i) => `<a class="lg-tab" href="#${i}" ${i === 1 ? 'aria-current="page"' : ''}>${icon}</a>`);
     const page = await open(`${bar(links, '')}<div style="height:4000px"></div>`, {
@@ -414,6 +415,26 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
       await page.close();
     });
   }
+
+  for (const method of ['moveTo', 'setIndex']) {
+    it(`with minimize, a page that marks the section on screen with ${method} leaves the bar small`, async () => {
+      const page = await open(`${bar([button(), button(), button()])}<div style="height:4000px"></div>`, {
+        setup: `window.control = LG.initTabBar(get('bar'), { minimize: true, onChange: (i) => seen.push(i) });
+          addEventListener('scroll', () => control.${method}(scrollY >= 600 ? 1 : 0));`,
+      });
+      const state = async (y) => [await scrolledTo(page, y), await index(page)];
+      assert.deepEqual(await state(300), [true, 0]);
+      assert.deepEqual(await state(700), [true, 1], 'the next section');
+      assert.deepEqual(await state(900), [true, 1]);
+      assert.deepEqual(await state(850), [false, 1], 'scrolling up still opens it');
+      assert.deepEqual(await state(500), [false, 0], 'and it stays open in the section before');
+      await settle(page);
+      assert.ok((await lensError(page)) < 1);
+      assert.deepEqual(await page.evaluate(() => seen), method === 'moveTo' ? [1, 0] : []);
+      await page.close();
+    });
+  }
+
 
   it('with minimize, the keyboard and a screen reader find the whole bar', async () => {
     const page = await open(`${bar([button(), button(), button()])}<div style="height:4000px"></div>`, {

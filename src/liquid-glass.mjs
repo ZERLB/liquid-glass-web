@@ -592,18 +592,21 @@ export function initTabBar(bar, optionsOrCallback) {
 
   let minimize = null;
 
-  const select = (index) => {
+  /** `byPage`: the page asks for the tab, not a press or a key. */
+  const select = (index, byPage = false) => {
     const before = currentIndex(bar);
+    const small = isMinimized(bar);
     let animations = [];
-    if (isMinimized(bar)) {
-      // Opened by a screen reader, which still finds every tab: the lens fades in where the bar will have it.
-      setMinimized(bar, false);
+    if (small) {
+      // The tab changes in place. A screen reader still finds the others, and that opens the bar; a page that marks
+      // the section on screen while people scroll does not.
+      setMinimized(bar, byPage);
       setTabBarIndex(bar, index);
     } else {
       animations = moveTabBarTo(bar, index, options);
     }
-    minimize?.opened();
     const after = currentIndex(bar);
+    if (!byPage || (after !== before && !small)) minimize?.opened();
     if (after !== before) options.onChange?.(after, itemsOf(bar, TAB)[after] || null);
     return animations;
   };
@@ -621,7 +624,7 @@ export function initTabBar(bar, optionsOrCallback) {
   const unbindDrag = options.drag === false ? null : bindTabBarDrag(bar, options);
   if (options.minimize && !bar.matches('.lg-tabbar-inline')) minimize = bindMinimize(bar, options.minimize);
 
-  const methods = { setIndex: (index) => setTabBarIndex(bar, index), moveTo: select, refresh };
+  const methods = { setIndex: (index) => setTabBarIndex(bar, index), moveTo: (index) => select(index, true), refresh };
   return register(bar, methods, () => {
     unbind();
     unbindDrag?.();
