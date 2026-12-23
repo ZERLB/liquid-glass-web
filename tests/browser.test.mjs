@@ -376,6 +376,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
   });
 
 
+
   it('with minimize, pressing the tab that is left opens the bar and nothing else', async () => {
     const links = [0, 1, 2].map((i) => `<a class="lg-tab" href="#${i}" ${i === 1 ? 'aria-current="page"' : ''}>${icon}</a>`);
     const page = await open(`${bar(links, '')}<div style="height:4000px"></div>`, {
@@ -435,6 +436,16 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     });
   }
 
+  it('minimize works in a page without a doctype, where the body may be what scrolls', async () => {
+    const page = await open(`${bar([button(), button()])}<div style="height:4000px"></div>`, {
+      css: 'html, body { height: 100%; margin: 0; overflow: auto }',
+      setup: `Object.defineProperty(document, 'scrollingElement', { value: null }); // what the browser says there
+        LG.initTabBar(get('bar'), { minimize: true });`,
+    });
+    assert.equal(await scrolledTo(page, 300, 'body'), true);
+    assert.equal(await scrolledTo(page, 200, 'body'), false);
+    await page.close();
+  });
 
   it('with minimize, the keyboard and a screen reader find the whole bar', async () => {
     const page = await open(`${bar([button(), button(), button()])}<div style="height:4000px"></div>`, {

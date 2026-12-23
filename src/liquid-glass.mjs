@@ -529,8 +529,8 @@ function setMinimized(bar, on) {
 
 /** As on iOS 26: scrolling down leaves only the active tab, and scrolling up or a tap opens the bar again. */
 function bindMinimize(bar, scroller) {
-  const page = document.scrollingElement;
-  const box = scroller instanceof Element ? scroller : page;
+  const page = document.scrollingElement; // null when the body scrolls inside a page without a doctype
+  const box = scroller instanceof Element ? scroller : (page ?? document.body);
   const target = box === page ? window : box;
   let last = box.scrollTop;
   let travelled = 0; // in one direction
