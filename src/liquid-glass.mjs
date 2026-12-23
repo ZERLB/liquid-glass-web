@@ -448,7 +448,7 @@ function bindDrag(bar, options) {
     const tabs = itemsOf(bar, TAB);
     const active = tabs[currentIndex(bar)];
     if (open && under !== active) {
-      if (bar.contains(document.activeElement)) under.focus({ preventScroll: true });
+      if (bar.matches(':focus-within')) under.focus({ preventScroll: true });
       under.click(); // a real click, so links and the page's own handlers work as with a tap
     }
     // Same tab, a cancelled gesture, or a click that the page kept for itself: back to the active tab.
@@ -638,7 +638,8 @@ export function refract(el, { depth = 12, strength = 24 } = {}) {
   if (!el || !canRefract()) return { refresh: () => {}, destroy: () => {} };
 
   const id = `lg-refraction-${(filterCount += 1)}`;
-  const host = svgElement('svg', { width: 0, height: 0, 'aria-hidden': 'true', style: 'position:absolute' });
+  const host = svgElement('svg', { width: 0, height: 0, 'aria-hidden': 'true' });
+  host.style.position = 'absolute'; // set from here: a strict Content Security Policy blocks style attributes
   const filter = svgElement('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
   const map = svgElement('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'map' });
   const bend = svgElement('feDisplacementMap', {
@@ -646,7 +647,9 @@ export function refract(el, { depth = 12, strength = 24 } = {}) {
   });
   filter.append(map, bend);
   host.append(filter);
-  document.body.append(host);
+  // url(#…) is looked up in the tree of the element, which inside a web component is not the document.
+  const tree = el.getRootNode();
+  (tree instanceof ShadowRoot ? tree : document.body).append(host);
 
   let shape = '';
   const refresh = async () => {

@@ -8,6 +8,7 @@
 - A link that opens a new tab, saves a file or calls a phone (`target="_blank"`, `download`, `tel:`, `mailto:`) no longer moves the lens: the page you are on has not changed.
 - The active tab and the active segment are marked from the first paint, also without JavaScript. The lens used to start on the first tab, cut short, and jump to its place when the script arrived.
 - `destroy()` on a controller that was already replaced does nothing. It used to turn off dragging by touch in the new one.
+- `refract()` bends the edges inside a web component too, and a strict Content Security Policy no longer reports it.
 - Printing a page, or saving it as PDF: the floating bar and the scroll fades no longer cover the text of every sheet.
 
 ## 1.2.0 (2026-12-23)

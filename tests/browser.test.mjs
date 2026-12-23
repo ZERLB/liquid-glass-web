@@ -59,7 +59,7 @@ const segmented = (labels, attributes = '') => `
   </div>`;
 
 /** Open a page with the library loaded as `LG`. `setup` runs in the page with `seen`, a list for onChange. */
-async function open(body, { setup = '', css = '', html = 'lang="en"', width = 390, media = '' } = {}) {
+async function open(body, { setup = '', css = '', head = '', html = 'lang="en"', width = 390, media = '' } = {}) {
   const own = firefox && media ? await launch(firefoxPrefs[media]) : browser;
   const page = await own.newPage();
   if (own !== browser) page.once('close', () => own.close());
@@ -70,9 +70,9 @@ async function open(body, { setup = '', css = '', html = 'lang="en"', width = 39
     assert.ok(await page.evaluate((query) => matchMedia(query).matches, `(${media})`), `${media} is on`);
   }
   const url = `/page-${pages.size}`;
-  pages.set(url, `<!doctype html><html ${html}><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-    <link rel="stylesheet" href="/dist/liquid-glass.css"><style>${css}</style><body>${body}
-    <script type="module">
+  pages.set(url, `<!doctype html><html ${html}><meta charset="utf-8"><meta name="viewport" content="width=device-width">${head}
+    <link rel="stylesheet" href="/dist/liquid-glass.css"><style nonce="test">${css}</style><body>${body}
+    <script type="module" nonce="test">
       import * as LG from '/dist/liquid-glass.mjs';
       const seen = [], get = (id) => document.getElementById(id);
       Object.assign(window, { LG, seen, get });
@@ -472,6 +472,31 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.evaluate(() => control.destroy());
     assert.equal(await page.$('filter'), null);
     assert.deepEqual(await bent(), [0, 0]);
+    await page.close();
+  });
+
+  it('works inside a web component and under a strict Content Security Policy', async () => {
+    const page = await open('<div id="component"></div>', {
+      head: `<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'nonce-test'; style-src 'self' 'nonce-test'; img-src data:">`,
+      setup: `
+        addEventListener('securitypolicyviolation', (e) => seen.push(e.violatedDirective));
+        const tree = get('component').attachShadow({ mode: 'open' });
+        const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/dist/liquid-glass.css' });
+        const styles = new Promise((done) => (link.onload = done));
+        tree.append(link, document.createRange().createContextualFragment(${JSON.stringify(bar([button(), button(), button()]))}));
+        await styles;
+        const nav = tree.getElementById('bar');
+        LG.initTabBar(nav);
+        LG.refract(nav);
+        nav.querySelectorAll('.lg-tab')[2].click();
+        window.nav = nav;`,
+    });
+    if (!firefox) {
+      await page.waitForFunction(() => nav.style.getPropertyValue('--lg-refraction'));
+      const id = await page.evaluate(() => nav.style.getPropertyValue('--lg-refraction').match(/#([\w-]+)/)[1]);
+      assert.equal(await page.evaluate((id) => nav.getRootNode().getElementById(id)?.localName, id), 'filter', 'the filter is where the glass looks for it');
+    }
+    assert.deepEqual(await page.evaluate(() => [nav.dataset.index, seen]), ['2', []]);
     await page.close();
   });
 
