@@ -251,6 +251,7 @@ export function setTabBarIndex(bar, index) {
   bar.style.setProperty('--lg-n', String(slotCount));
   bar.style.setProperty('--lg-x', `${offsetOf(active).toFixed(2)}px`);
   bar.dataset.index = String(active);
+  bar.setAttribute('data-lg-placed', ''); // from here on the lens shows the active tab, not the stylesheet
   markActive(tabs, active);
   return active;
 }
@@ -543,6 +544,7 @@ function placeSegment(track, index, behavior) {
   const appearing = lens && !(parseFloat(track.style.getPropertyValue('--lg-seg-w')) > 0);
   if (appearing) lens.style.transition = 'none';
   track.dataset.index = String(active);
+  track.setAttribute('data-lg-placed', '');
   track.style.setProperty('--lg-seg-x', `${segment.offsetLeft}px`);
   track.style.setProperty('--lg-seg-w', `${segment.offsetWidth}px`);
   if (appearing) {

@@ -140,6 +140,33 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     });
   }
 
+  for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
+    it(`the active items are marked before the script runs, in the same place (${html})`, async () => {
+      const page = await open(bar([button(), button('aria-selected="false"'), button('aria-selected="true"')]) + segmented(['One', 'A longer one', 'Three']), { html });
+      const look = (ready) =>
+        page.evaluate((ready) => {
+          const [tab, segment] = [get('bar').querySelectorAll('.lg-tab')[2], get('track').querySelectorAll('.lg-seg-tab')[1]];
+          const [lens, segmentLens] = [get('bar').querySelector('.lg-lens'), get('track').querySelector('.lg-seg-lens')];
+          const box = (el) => (({ left, top, right, bottom }) => [left, top, right, bottom])(el.getBoundingClientRect());
+          const paint = (el, part) => (({ backgroundColor, boxShadow }) => [backgroundColor, boxShadow])(getComputedStyle(el, part));
+          if (ready) return [box(lens), paint(lens.querySelector('.lg-lens-fill')), box(segmentLens), paint(segmentLens)];
+          segment.setAttribute('aria-checked', 'true');
+          const inset = getComputedStyle(tab, '::before');
+          const [left, top, right, bottom] = box(tab);
+          const drawn = [left + parseFloat(inset.left), top + parseFloat(inset.top), right - parseFloat(inset.right), bottom - parseFloat(inset.bottom)];
+          return [drawn, paint(tab, '::before'), box(segment), paint(segment), [lens, segmentLens].some((el) => el.checkVisibility())];
+        }, ready);
+      const [bar1, barPaint1, track1, trackPaint1, lensShown] = await look(false);
+      assert.equal(lensShown, false);
+      await page.evaluate(() => [LG.initTabBar(get('bar')), LG.initSegmented(get('track'))]);
+      const [bar2, barPaint2, track2, trackPaint2] = await look(true);
+      [...bar1, ...track1].forEach((side, i) => assert.ok(Math.abs(side - [...bar2, ...track2][i]) < 0.6, `${[bar1, track1]} became ${[bar2, track2]}`));
+      assert.deepEqual([barPaint1, trackPaint1], [barPaint2, trackPaint2]);
+      assert.equal(await page.$eval('.lg-tab:last-child', (tab) => getComputedStyle(tab, '::before').content), 'none');
+      await page.close();
+    });
+  }
+
   it('arrow keys, Home and End move the selection and skip disabled tabs', async () => {
     const page = await open(bar([button(), button('disabled'), button('aria-disabled="true"'), button(), button()]), {
       setup: startBar,
@@ -486,7 +513,10 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
   });
 
   it('the active item is outlined in Windows contrast themes', async () => {
-    const page = await open(bar([button(), button()]) + segmented(['One', 'Two']), { media: 'forced-colors: active' });
+    const page = await open(bar([button(), button()]) + segmented(['One', 'Two']), {
+      media: 'forced-colors: active',
+      setup: `LG.initTabBar(get('bar')); LG.initSegmented(get('track'));`,
+    });
     const borders = await page.$$eval('.lg-lens-fill, .lg-seg-lens', (els) => els.map((el) => getComputedStyle(el).borderTopWidth));
     assert.deepEqual(borders, ['2px', '2px']);
     await page.close();
