@@ -249,7 +249,7 @@ Variables you set in your own `:root` win in light and in dark:
 
 ## Browsers and limits
 
-Checked in Chrome 160 and Firefox 162, and up to version 1.2.0 in Safari 27.2 on an iPhone simulator.
+Checked in Chrome 160, in Firefox 162 and, on an iPhone simulator, in Safari 27.2.
 
 Only browsers based on Chromium bend the light at the edges. Safari and Firefox do not draw SVG filters in `backdrop-filter`, so there the edges stay plain.
 
