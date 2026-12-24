@@ -57,11 +57,23 @@ const segmented = (labels, attributes = '') => `
     <span class="lg-seg-lens" aria-hidden="true"></span>
     ${labels.map((label) => `<button class="lg-seg-tab" type="button" role="radio">${label}</button>`).join('')}
   </div>`;
+const radios = (checked) => `
+  <form id="form"><fieldset id="track" class="lg-segmented">
+    <span class="lg-seg-lens" aria-hidden="true"></span>
+    ${['s', 'm', 'l'].map((size) => `<label class="lg-seg-tab"><input type="radio" name="size" value="${size}" ${size === checked ? 'checked' : ''}>Size ${size}</label>`).join('')}
+  </fieldset></form>`;
+const menu = (items) => `
+  <button id="more" class="lg-glass lg-btn" type="button" popovertarget="menu" aria-label="More">${icon}</button>
+  <a id="next" href="#next">Next</a>
+  <div id="menu" class="lg-glass lg-menu" popover>
+    ${items.map(([label, attributes = '']) => `<button class="lg-menu-item" type="button" ${attributes}>${label}</button>`).join('')}
+  </div>`;
 
 /** Open a page with the library loaded as `LG`. `setup` runs in the page with `seen`, a list for onChange. */
 async function open(body, { setup = '', css = '', head = '', html = 'lang="en"', width = 390, media = '' } = {}) {
   const own = firefox && media ? await launch(firefoxPrefs[media]) : browser;
-  const page = await own.newPage();
+  // A window for each page: Chrome slows down the tabs that are behind another one.
+  const page = await own.newPage(firefox ? undefined : { type: 'window' });
   if (own !== browser) page.once('close', () => own.close());
   await page.setViewport({ width, height: 800 });
   if (media) {
@@ -86,6 +98,7 @@ async function open(body, { setup = '', css = '', head = '', html = 'lang="en"',
 
 const startBar = `window.control = LG.initTabBar(get('bar'), (i) => seen.push(i));`;
 const startTrack = `window.control = LG.initSegmented(get('track'), (i) => seen.push(i));`;
+const startMenu = `window.control = LG.initMenu(get('menu'), (i, item) => seen.push([i, item.textContent]));`;
 const index = (page, id = 'bar') => page.$eval(`#${id}`, (el) => Number(el.dataset.index));
 const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
 
@@ -105,6 +118,19 @@ const lensError = (page) =>
     const active = get('bar').querySelectorAll('.lg-tab')[get('bar').dataset.index];
     return Math.abs(middle(get('bar').querySelector('.lg-lens')) - middle(active));
   });
+
+/** Pixels between the lens of the segmented control and the active segment. */
+const segmentError = (page) =>
+  page.evaluate(() => {
+    const [lens, active] = [get('track').querySelector('.lg-seg-lens'), get('track').querySelectorAll('.lg-seg-tab')[get('track').dataset.index]].map((el) => el.getBoundingClientRect());
+    return Math.max(Math.abs(lens.left - active.left), Math.abs(lens.width - active.width));
+  });
+
+/** Wait until the menu is open or closed, and say what has the focus. */
+const menuFocus = async (page, open) => {
+  await page.waitForFunction((open) => get('menu').matches(':popover-open') === open && get('menu').contains(document.activeElement) === open, { timeout: 5000 }, open);
+  return page.evaluate(() => document.activeElement.id || document.activeElement.textContent);
+};
 
 /** Press on the first item of the path and slide over the rest. The pointer drifts off the control, as a finger does. */
 async function slide(page, path, { release = true, selector = '.lg-tab' } = {}) {
@@ -235,6 +261,51 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  it('a page that no link leads to has no lens, until one is chosen', async () => {
+    const links = [0, 1, 2].map((i) => `<a class="lg-tab" href="#${i}">${icon}</a>`);
+    const page = await open(`${bar(links, '')}<div style="height:5000px"></div>`, {
+      setup: `window.control = LG.initTabBar(get('bar'), { minimize: true, onChange: (i, link) => seen.push([i, link?.hash]) });`,
+    });
+    const state = async () => {
+      await settle(page);
+      return page.evaluate(() => [
+        get('bar').dataset.index,
+        document.querySelectorAll('[aria-current]').length,
+        getComputedStyle(document.querySelector('.lg-lens')).opacity,
+      ]);
+    };
+    assert.deepEqual(await state(), ['-1', 0, '0']);
+    assert.equal(await scrolledTo(page, 400), false, 'the bar has no tab to leave alone');
+    const moved = await page.evaluate(() => control.moveTo(2).some((move) => move.effect.getKeyframes().some((frame) => frame.transform)));
+    assert.equal(moved, false, 'the lens has nowhere to come from');
+    assert.deepEqual(await state(), ['2', 1, '1']);
+    assert.ok((await lensError(page)) < 1);
+    await page.evaluate(() => control.moveTo(-1));
+    assert.deepEqual(await state(), ['-1', 0, '0']);
+    assert.deepEqual(await page.evaluate(() => JSON.stringify(seen)), '[[2,"#2"],[-1,null]]');
+    await page.close();
+  });
+
+  it('a link that is off goes nowhere, and a router sees it', async () => {
+    const links = ['href="#a" aria-current="page"', 'href="#b" aria-disabled="true"'].map((attributes) => `<a class="lg-tab" ${attributes}>${icon}</a>`);
+    const page = await open(bar(links, ''), {
+      setup: `${startBar} get('bar').lastElementChild.addEventListener('click', (e) => seen.push(e.defaultPrevented));`,
+    });
+    await page.click('.lg-tab:last-child');
+    assert.deepEqual(await page.evaluate(() => [location.hash, get('bar').dataset.index, seen]), ['', '0', [true]]);
+    await page.close();
+  });
+
+  it('a button of the bar that opens a menu leaves the lens where it is', async () => {
+    const more = `<button class="lg-tab" type="button" popovertarget="menu">${icon}</button>`;
+    const page = await open(`${bar([`<a class="lg-tab" href="#a" aria-current="page">${icon}</a>`, more], '')}<div id="menu" class="lg-glass lg-menu" popover>Menu</div>`, {
+      setup: startBar,
+    });
+    await page.click('.lg-tab:last-child');
+    assert.deepEqual(await page.evaluate(() => [get('menu').matches(':popover-open'), get('bar').dataset.index, seen]), [true, '0', []]);
+    await page.close();
+  });
+
   it('a page brought back by the browser has its own tab active, not the one that was opened from it', async () => {
     const links = ['/', '/nowhere', '#here'].map((href, i) => `<a class="lg-tab" href="${href}" ${i ? '' : 'aria-current="page"'}>${icon}</a>`);
     const page = await open(bar(links, ''), { setup: startBar });
@@ -275,6 +346,30 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     assert.ok((await lensError(page)) < 1);
     await page.evaluate(() => get('bar').querySelector('.lg-tab').remove());
     await page.waitForFunction(() => get('bar').dataset.index === '2');
+    assert.ok((await lensError(page)) < 1);
+    await page.close();
+  });
+
+  it('a bar whose tabs arrive later starts on the one it was told to', async () => {
+    for (const [options, last] of [['{ initialIndex: 2 }', ''], ['{}', 'aria-selected="true"']]) {
+      const page = await open(bar([]), { setup: `LG.initTabBar(get('bar'), ${options});` });
+      await page.evaluate((html) => get('bar').insertAdjacentHTML('beforeend', html), button() + button() + button(last));
+      await page.waitForFunction(() => get('bar').dataset.index);
+      assert.equal(await index(page), 2, options);
+      assert.ok((await lensError(page)) < 1);
+      await page.close();
+    }
+  });
+
+  it('when the active tab is hidden, so is the lens, and the keyboard still gets in', async () => {
+    const page = await open(bar([button(), button('aria-selected="true"'), button()]), { setup: startBar });
+    const hide = async (hidden) => {
+      await page.evaluate((hidden) => (document.querySelectorAll('.lg-tab')[1].hidden = hidden), hidden);
+      await page.waitForFunction((opacity) => getComputedStyle(document.querySelector('.lg-lens')).opacity === opacity, { timeout: 5000 }, hidden ? '0' : '1');
+      return page.$$eval('.lg-tab', (tabs) => tabs.map((tab) => tab.tabIndex));
+    };
+    assert.deepEqual(await hide(true), [0, -1, -1]);
+    assert.deepEqual(await hide(false), [-1, 0, -1]);
     assert.ok((await lensError(page)) < 1);
     await page.close();
   });
@@ -552,7 +647,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
         LG.moveTabBarTo(plain, 2).length,
       ];
     });
-    assert.deepEqual(result, [[0, 0, 0], [0, 0], [2, 0, 1, 2, 0], 0]);
+    assert.deepEqual(result, [[0, 0, 0], [0, 0], [2, -1, 1, 2, 0], 0]);
     await page.close();
   });
 
@@ -628,6 +723,181 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'the lens appears in place');
     await page.close();
   });
+
+  it('native radio buttons: the form, the keyboard and the lens agree', async () => {
+    const page = await open(radios('m'), {
+      setup: `window.control = LG.initSegmented(get('track'), (i) => seen.push(i)); get('form').addEventListener('change', (e) => seen.push(e.target.value));`,
+    });
+    const state = async () => {
+      await settle(page);
+      assert.ok((await segmentError(page)) < 1);
+      return page.evaluate(() => [new FormData(get('form')).get('size'), get('track').dataset.index, seen.splice(0)]);
+    };
+    assert.deepEqual(await state(), ['m', '1', []]);
+    await page.click('label:last-child');
+    assert.deepEqual(await state(), ['l', '2', [2, 'l']]);
+    await page.keyboard.press('ArrowLeft');
+    assert.deepEqual(await state(), ['m', '1', [1, 'm']]);
+    assert.equal(await page.$eval('label:nth-of-type(2)', (label) => getComputedStyle(label).outlineStyle), 'solid', 'the segment shows the focus');
+    await page.evaluate(() => control.setIndex(0));
+    assert.deepEqual(await state(), ['s', '0', [0]]);
+    await page.evaluate(() => (get('form').reset(), new Promise((next) => setTimeout(next, 20))));
+    assert.deepEqual(await state(), ['m', '1', []]);
+    assert.equal(await page.$('[aria-checked], [aria-current], .lg-seg-tab[tabindex]'), null, 'they need no ARIA');
+    await page.close();
+  });
+
+  it('a question with no answer yet has no lens', async () => {
+    const page = await open(radios(''), { setup: startTrack });
+    const state = () => page.evaluate(() => [get('track').dataset.index, getComputedStyle(document.querySelector('.lg-seg-lens')).opacity, seen]);
+    assert.deepEqual(await state(), ['-1', '0', []]);
+    await page.click('label:nth-of-type(2)');
+    assert.equal(await page.evaluate(() => document.querySelector('.lg-seg-lens').getAnimations().length), 0, 'the lens appears in place');
+    assert.deepEqual(await state(), ['1', '1', [1]]);
+    assert.ok((await segmentError(page)) < 1);
+    await page.close();
+  });
+
+  for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
+    it(`the slider fills up to its value, with no script (${html})`, async () => {
+      const page = await open('<input id="volume" class="lg-slider" type="range" value="25" aria-label="Volume">', {
+        html,
+        css: 'body { margin: 0 } :root { --lg-accent: #0000ff; --lg-switch-off: #ff0000 }',
+        width: 400,
+      });
+      /** What the track looks like at each fifth of its length, from its start. */
+      const track = async () => {
+        const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 400, height: 44 }, encoding: 'base64' });
+        return page.evaluate(async (picture) => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${picture}`;
+          await image.decode();
+          const context = new OffscreenCanvas(400, 44).getContext('2d');
+          context.drawImage(image, 0, 0, 400, 44);
+          return [50, 150, 250, 350].map((x) => {
+            const [red, , blue] = context.getImageData(document.dir === 'rtl' ? 400 - x : x, 22, 1, 1).data;
+            return blue > 200 && red < 60 ? 'full' : red > 200 && blue < 60 ? 'empty' : `${red},${blue}`;
+          });
+        }, picture);
+      };
+      assert.deepEqual(await track(), ['full', 'empty', 'empty', 'empty']);
+      await page.$eval('#volume', (slider) => (slider.value = 75));
+      assert.deepEqual(await track(), ['full', 'full', 'full', 'empty']);
+      await page.focus('#volume');
+      await page.keyboard.press('End');
+      assert.deepEqual(await track(), ['full', 'full', 'full', 'full']);
+      await page.keyboard.press('Home');
+      assert.deepEqual((await track()).slice(1), ['empty', 'empty', 'empty']);
+      await page.close();
+    });
+  }
+
+  it('a menu opens from the keyboard, moves with it, and gives the focus back', async () => {
+    const page = await open(menu([['Share'], ['Rename', 'disabled'], ['Move'], ['Duplicate']]), { setup: startMenu });
+    const press = async (key) => {
+      await page.keyboard.press(key);
+      return page.evaluate(() => document.activeElement.id || document.activeElement.textContent);
+    };
+    await page.focus('#more');
+    await page.keyboard.press('Enter');
+    assert.equal(await menuFocus(page, true), 'Share');
+    const roles = await page.evaluate(() => [get('more').ariaHasPopup, get('menu').role, document.querySelector('.lg-menu-item').role]);
+    assert.deepEqual(roles, ['menu', 'menu', 'menuitem']);
+    const path = [];
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'End', 'm']) path.push(await press(key));
+    assert.deepEqual(path, ['Move', 'Duplicate', 'Share', 'Duplicate', 'Share', 'Duplicate', 'Move'], 'the disabled one is skipped');
+    await page.keyboard.press('Enter');
+    assert.equal(await menuFocus(page, false), 'more');
+    assert.deepEqual(await page.evaluate(() => seen), [[2, 'Move']]);
+    for (const [key, item] of [['ArrowUp', 'Duplicate'], ['ArrowDown', 'Share']]) {
+      await page.keyboard.press(key);
+      assert.equal(await menuFocus(page, true), item);
+      await page.keyboard.press('Escape');
+      assert.equal(await menuFocus(page, false), 'more');
+    }
+    await page.keyboard.press('ArrowDown');
+    await menuFocus(page, true);
+    await page.keyboard.press('Tab');
+    assert.equal(await menuFocus(page, false), 'next', 'Tab goes on from the button');
+    assert.equal(await page.evaluate(() => seen.length), 1);
+    await page.evaluate(() => control.destroy());
+    await page.focus('#more');
+    await page.keyboard.press('ArrowDown');
+    assert.equal(await page.$eval('#menu', (el) => el.matches(':popover-open')), false);
+    await page.close();
+  });
+
+  it('a menu can have many buttons, and closes when an item or the page is pressed', async () => {
+    const page = await open(`${menu([['Share'], ['Rename', 'aria-disabled="true"']])}<button id="other" type="button" popovertarget="menu" style="margin:300px">Other</button>`, {
+      setup: startMenu,
+    });
+    const gap = (id) => page.evaluate((id) => Math.round(get('menu').getBoundingClientRect().top - get(id).getBoundingClientRect().bottom), id);
+    for (const id of ['more', 'other']) {
+      await page.click(`#${id}`);
+      assert.equal(await menuFocus(page, true), 'Share');
+      await settle(page);
+      assert.equal(await gap(id), 8, 'it opens under the button that was pressed');
+      await page.click('.lg-menu-item:last-child');
+      assert.equal(await page.$eval('#menu', (el) => el.matches(':popover-open')), true, 'an item that is off does nothing');
+      await page.click('.lg-menu-item');
+      assert.equal(await menuFocus(page, false), id, 'the focus goes back to it');
+    }
+    await page.click('#more');
+    await menuFocus(page, true);
+    await page.mouse.click(380, 780);
+    await menuFocus(page, false);
+    assert.deepEqual(await page.evaluate(() => seen), [[0, 'Share'], [0, 'Share']]);
+    await page.close();
+  });
+
+  it('with reduced motion a menu opens and closes in place', async () => {
+    const page = await open(menu([['Share']]), { media: 'prefers-reduced-motion: reduce' });
+    const moves = () => page.evaluate(() => get('menu').getAnimations().flatMap((move) => move.effect.getKeyframes().flatMap((frame) => Object.keys(frame))).filter((name) => name === 'scale' || name === 'transform'));
+    await page.click('#more');
+    assert.deepEqual(await moves(), []);
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await moves(), []);
+    await page.close();
+  });
+
+  it('a menu keeps its choices', async () => {
+    const choices = [['Name', 'role="menuitemradio" aria-checked="false"'], ['Date', 'role="menuitemradio" aria-checked="true"'], ['Hidden files', 'role="menuitemcheckbox" aria-checked="false"']];
+    const page = await open(menu(choices), { setup: startMenu });
+    const checked = () => page.$$eval('.lg-menu-item', (items) => items.map((item) => item.ariaChecked === 'true'));
+    for (const [item, first, after] of [[1, 'Date', [true, false, false]], [3, 'Name', [true, false, true]], [3, 'Name', [true, false, false]]]) {
+      await page.click('#more');
+      assert.equal(await menuFocus(page, true), first, 'it opens on the one that is chosen');
+      await page.click(`.lg-menu-item:nth-child(${item})`);
+      await menuFocus(page, false);
+      assert.deepEqual(await checked(), after);
+    }
+    await page.close();
+  });
+
+  for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
+    it(`a menu fits in the window wherever its button is, also without the script (${html})`, async () => {
+      const page = await open(menu([['Share'], ['A longer name for an item'], ['Move'], ['Duplicate']]), { html, css: '#more { position: fixed }' });
+      for (const corner of ['inset: 10px auto auto 10px', 'inset: 10px 10px auto auto', 'inset: auto 10px 10px auto', 'inset: auto auto 10px 10px']) {
+        const [inside, touching, level] = await page.evaluate(async (corner) => {
+          const still = () => Promise.allSettled(get('menu').getAnimations().map((animation) => animation.finished));
+          get('more').style.cssText = corner;
+          get('more').click();
+          await still();
+          const [button, menu] = [get('more'), get('menu')].map((el) => el.getBoundingClientRect());
+          get('menu').hidePopover();
+          await still();
+          const near = (a, b) => Math.abs(a - b) < 1;
+          return [
+            menu.left >= 0 && menu.top >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight,
+            near(menu.top - button.bottom, 8) || near(button.top - menu.bottom, 8),
+            near(menu.left, button.left) || near(menu.right, button.right),
+          ];
+        }, corner);
+        assert.deepEqual([inside, touching, level], [true, true, true], corner);
+      }
+      await page.close();
+    });
+  }
 
   for (const scheme of ['light', 'dark']) {
     it(`tokens set by the page win in ${scheme}, and color-scheme stays with the page`, async () => {
@@ -757,9 +1027,35 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  it('a class of the page places the glass, and what is in it, in any order', async () => {
+    const page = await open('<div class="lg-glass top"><span class="corner">1</span><span>2</span></div>', {
+      head: '<style>.top { position: fixed } .corner { position: absolute }</style>',
+    });
+    assert.deepEqual(await page.$$eval('.top, .top > *', (els) => els.map((el) => getComputedStyle(el).position)), ['fixed', 'absolute', 'relative']);
+    await page.close();
+  });
+
+  it('what is disabled looks disabled', async () => {
+    const off = [
+      '<button class="lg-glass lg-btn" disabled>x</button>',
+      '<a class="lg-glass lg-btn" aria-disabled="true">x</a>',
+      '<label class="lg-glass lg-input"><input disabled></label>',
+      '<label class="lg-glass lg-input"><textarea disabled></textarea></label>',
+      '<input class="lg-slider" type="range" disabled>',
+      '<input class="lg-switch" type="checkbox" disabled>',
+      '<label class="lg-seg-tab"><input type="radio" disabled>x</label>',
+      '<button class="lg-menu-item" disabled>x</button>',
+    ];
+    const on = ['<label class="lg-glass lg-input"><input><button class="send" disabled>Send</button></label>', '<button class="lg-glass lg-btn">x</button>'];
+    const page = await open([...off, ...on].join(''));
+    const looks = await page.$$eval('body > [class]', (els) => els.map((el) => getComputedStyle(el).opacity));
+    assert.deepEqual(looks, [...off.map(() => '0.4'), ...on.map(() => '1')]);
+    await page.close();
+  });
+
   it('the hidden attribute hides every component', async () => {
     const page = await open(
-      ['lg-glass lg-btn', 'lg-glass lg-btn lg-btn-pill', 'lg-glass lg-pill', 'lg-glass lg-input', 'lg-glass lg-tabbar', 'lg-tab', 'lg-segmented', 'lg-seg-tab', 'lg-badge', 'lg-switch', 'lg-card']
+      ['lg-glass lg-btn', 'lg-glass lg-btn lg-btn-pill', 'lg-glass lg-group', 'lg-glass lg-pill', 'lg-glass lg-input', 'lg-glass lg-tabbar', 'lg-tab', 'lg-segmented', 'lg-seg-tab', 'lg-glass lg-menu', 'lg-menu-item', 'lg-badge', 'lg-switch', 'lg-slider', 'lg-card']
         .map((name) => `<div class="${name}" hidden>x</div>`)
         .join('')
     );
@@ -827,6 +1123,26 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
     await settle(page);
     assert.deepEqual(await page.evaluate(() => seen), [1]);
     assert.ok((await lensError(page)) < 1);
+    await page.close();
+  });
+
+  it('the lens stays under the finger when the last tab is hidden', async () => {
+    const page = await open(bar([button(), button(), button(), button('hidden')]), { setup: startBar });
+    const middle = (selector) => page.$eval(selector, (el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2);
+    const finger = await middle('.lg-tab:nth-of-type(3)'); // before the bar swells
+    await slide(page, [0, 2], { release: false });
+    await settle(page);
+    const lens = await middle('.lg-lens');
+    assert.ok(Math.abs(lens - finger) < 2, `the lens is at ${lens} and the finger at ${finger}`);
+    await page.mouse.up();
+    assert.equal(await index(page), 2);
+    await page.close();
+  });
+
+  it('native radio buttons can be dragged to, and tell once', async () => {
+    const page = await open(radios('s'), { setup: `${startTrack} get('form').addEventListener('change', (e) => seen.push(e.target.value));` });
+    await slide(page, [0, 1, 2], { selector: '.lg-seg-tab' });
+    assert.deepEqual(await page.evaluate(() => [new FormData(get('form')).get('size'), seen]), ['l', [2, 'l']]);
     await page.close();
   });
 

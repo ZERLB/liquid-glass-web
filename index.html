@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <title>Liquid Glass Web: a glass tab bar for the web</title>
-  <meta name="description" content="A tab bar with a glass lens that travels and that you can slide, a segmented control and translucent buttons, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.">
+  <meta name="description" content="A tab bar with a glass lens that travels and that you can slide, a menu, a slider, a segmented control and translucent buttons, inspired by iOS 26. Plain CSS and JavaScript, no dependencies.">
   <link rel="canonical" href="https://zerlb.github.io/liquid-glass-web/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://zerlb.github.io/liquid-glass-web/">
   <meta property="og:title" content="Liquid Glass Web">
-  <meta property="og:description" content="A tab bar with a glass lens that travels and that you can slide, a segmented control and translucent buttons. Plain CSS and JavaScript, no dependencies.">
+  <meta property="og:description" content="A tab bar with a glass lens that travels and that you can slide, a menu, a slider, a segmented control and translucent buttons. Plain CSS and JavaScript, no dependencies.">
   <meta property="og:image" content="https://zerlb.github.io/liquid-glass-web/demo/preview.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect y='16' width='64' height='32' rx='16' fill='%23111112'/%3E%3Crect x='5' y='21' width='28' height='22' rx='11' fill='%23fafafa'/%3E%3C/svg%3E">
@@ -35,7 +35,7 @@
     main { max-width: 912px; margin-inline: auto; padding: 112px 16px 190px; }
     section { scroll-margin-top: calc(112px - var(--clear)); } /* a link to #code opens the page at its top */
     a { color: inherit; text-underline-offset: 3px; }
-    main a:focus-visible, pre:focus-visible, input[type="range"]:focus-visible {
+    main a:focus-visible, pre:focus-visible {
       outline: 2px solid var(--lg-accent);
       outline-offset: 3px;
     }
@@ -80,7 +80,6 @@
     .row[hidden] { display: none; }
     label.row { flex-wrap: nowrap; cursor: pointer; }
     .range { display: flex; align-items: center; flex: 1 1 190px; gap: 12px; max-width: 270px; margin-inline-start: auto; }
-    .range input { flex: 1; min-width: 0; accent-color: var(--lg-accent); }
     output { min-width: 4ch; text-align: end; font-variant-numeric: tabular-nums; }
 
     .stage { position: relative; isolation: isolate; display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 36px 20px; }
@@ -138,8 +137,18 @@
 
   <header class="top">
     <h1 class="lg-glass lg-pill">Liquid Glass Web</h1>
-    <a class="lg-glass lg-btn lg-btn-pill" href="https://github.com/ZERLB/liquid-glass-web">GitHub</a>
+    <div class="lg-glass lg-group">
+      <button id="sort-button" class="lg-btn" type="button" popovertarget="sort" aria-label="Sort the paintings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5v14M4.5 8.5 8 5l3.5 3.5M16 19V5M12.5 15.5 16 19l3.5-3.5"/></svg></button>
+      <a class="lg-btn lg-btn-pill" href="https://github.com/ZERLB/liquid-glass-web">GitHub</a>
+    </div>
   </header>
+
+  <div id="sort" class="lg-glass lg-menu" popover>
+    <button class="lg-menu-item" type="button" role="menuitemradio" aria-checked="true">Gallery order</button>
+    <button class="lg-menu-item" type="button" role="menuitemradio" aria-checked="false">Oldest first</button>
+    <button class="lg-menu-item" type="button" role="menuitemradio" aria-checked="false">Newest first</button>
+    <button class="lg-menu-item" type="button" role="menuitemradio" aria-checked="false">Title, A to Z</button>
+  </div>
 
   <main>
     <section id="gallery" role="tabpanel" aria-labelledby="tab-gallery" tabindex="0">
@@ -197,7 +206,7 @@
       <div class="row">
         <label for="opacity">Tint opacity</label>
         <div class="range">
-          <input id="opacity" type="range" min="20" max="92" step="2" value="72">
+          <input id="opacity" class="lg-slider" type="range" min="20" max="92" step="2" value="72">
           <output id="opacity-value" for="opacity">72%</output>
         </div>
       </div>
@@ -214,7 +223,10 @@
       <h3>The pieces</h3>
       <div class="stage">
         <img src="./demo/cypresses-1200.avif" srcset="./demo/cypresses-800.avif 800w, ./demo/cypresses-1200.avif 1200w" sizes="(max-width: 599px) 100vw, (max-width: 911px) calc(100vw - 32px), 880px" width="1200" height="937" alt="" loading="lazy">
-        <button class="lg-glass lg-btn" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+        <div class="lg-glass lg-group">
+          <button class="lg-btn" type="button" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+          <button class="lg-btn" type="button" aria-label="Forward" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+        </div>
         <button class="lg-glass lg-btn lg-btn-pill" type="button">Continue</button>
         <button class="lg-glass lg-btn" type="button" aria-label="Alerts, 3 new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5.5 2 7 2 7H4s2-1.5 2-7M10 20h4"/></svg><span class="lg-badge">3</span></button>
         <span class="lg-glass lg-pill">2 of 6</span>
@@ -223,10 +235,13 @@
       </div>
       <dl>
         <div><dt><code>.lg-btn</code></dt><dd>Round button, 44 px. Add <code>.lg-btn-pill</code> for a text label.</dd></div>
+        <div><dt><code>.lg-group</code></dt><dd>Several buttons in one piece of glass.</dd></div>
+        <div><dt><code>.lg-menu</code></dt><dd>Opens next to its button, like the one that sorts the paintings.</dd></div>
         <div><dt><code>.lg-pill</code></dt><dd>Small label.</dd></div>
         <div><dt><code>.lg-input</code></dt><dd>Text field.</dd></div>
         <div><dt><code>.lg-badge</code></dt><dd>A count on an icon, or a dot when it is empty.</dd></div>
         <div><dt><code>.lg-switch</code></dt><dd>On or off. A checkbox, with no script.</dd></div>
+        <div><dt><code>.lg-slider</code></dt><dd>A value between two ends. A range input, with no script.</dd></div>
         <div><dt><code>.lg-segmented</code></dt><dd>A choice between a few options. Scrolls sideways when it does not fit.</dd></div>
         <div><dt><code>.lg-tabbar</code></dt><dd>Floating bar with the travelling lens, which also slides under a finger. It can leave only the active tab while you scroll down. Add <code>.lg-tabbar-inline</code> to place it in the page.</dd></div>
         <div><dt><code>.lg-card</code></dt><dd>Surface for longer text.</dd></div>
@@ -246,7 +261,7 @@
         </button>
         <span role="status"></span>
       </div>
-<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.1/dist/liquid-glass.css"&gt;
+<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.css"&gt;
 
 &lt;div id="tabs" class="lg-glass lg-tabbar" role="tablist" aria-label="Sections"&gt;
   &lt;span class="lg-lens" aria-hidden="true"&gt;
@@ -258,7 +273,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.1/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.mjs';
 
   initTabBar(document.getElementById('tabs'), (index) =&gt; {
     console.log('Tab', index);
@@ -280,10 +295,35 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.1/dist/liquid-glass.mjs';
+  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.mjs';
 
   initSegmented(document.getElementById('size'), (index) =&gt; {
     console.log('Size', index);
+  });
+&lt;/script&gt;</code></pre>
+
+      <div class="code-head">
+        <h3>Menu</h3>
+        <button class="lg-glass lg-btn lg-btn-pill" type="button" command="--copy" commandfor="code-menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="sheets"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 5.5 15"/></g><path class="check" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+          <span>Copy<span class="sr"> the menu code</span></span>
+        </button>
+        <span role="status"></span>
+      </div>
+<pre tabindex="0" role="region" aria-label="Menu code"><code id="code-menu">&lt;button class="lg-glass lg-btn lg-btn-pill" type="button" popovertarget="more"&gt;More&lt;/button&gt;
+
+&lt;div id="more" class="lg-glass lg-menu" popover&gt;
+  &lt;button class="lg-menu-item" type="button"&gt;Share&lt;/button&gt;
+  &lt;button class="lg-menu-item" type="button"&gt;Duplicate&lt;/button&gt;
+  &lt;hr&gt;
+  &lt;button class="lg-menu-item" type="button"&gt;Delete&lt;/button&gt;
+&lt;/div&gt;
+
+&lt;script type="module"&gt;
+  import { initMenu } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.mjs';
+
+  initMenu(document.getElementById('more'), (index, item) =&gt; {
+    console.log(item.textContent);
   });
 &lt;/script&gt;</code></pre>
 
@@ -296,7 +336,7 @@
         <span role="status"></span>
       </div>
 <pre tabindex="0" role="region" aria-label="Bent edges code"><code id="code-edges">&lt;script type="module"&gt;
-  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.1/dist/liquid-glass.mjs';
+  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.mjs';
 
   // Chrome and Edge. Other browsers keep the plain edge.
   refract(document.getElementById('tabs'));
@@ -350,7 +390,7 @@
   <div class="lg-fade-bottom"><span></span></div>
 
   <script type="module">
-    import { initTabBar, initSegmented, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
+    import { initTabBar, initSegmented, initMenu, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
 
     const $ = (id) => document.getElementById(id);
     const query = new URLSearchParams(location.search); // ?theme=dark&variant=tinted
@@ -364,7 +404,7 @@
       scrolled[open] = scrollY;
       open = index;
       panels.forEach((panel, i) => (panel.hidden = i !== index));
-      $('search').hidden = index !== 0;
+      $('search').hidden = $('sort-button').hidden = index !== 0;
       scrollTo(0, scrolled[index]);
       history.replaceState(null, '', index ? `#${panels[index].id}` : location.pathname + location.search);
     }
@@ -429,9 +469,24 @@
       });
     }
 
+    const paintings = [...document.querySelectorAll('figure')];
+
+    // Sort
+    const year = (figure) => Number(figure.textContent.match(/\d{4}/)[0]);
+    const title = (figure) => figure.querySelector('cite').textContent.replace(/^The /, '');
+    const orders = [
+      () => 0,
+      (a, b) => year(a) - year(b),
+      (a, b) => year(b) - year(a),
+      (a, b) => title(a).localeCompare(title(b)),
+    ];
+    initMenu($('sort'), (index) => {
+      $('gallery').append(...paintings.toSorted(orders[index]));
+      scrollTo(0, 0);
+    });
+
     // Filter, ignoring case and accents
     const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-    const paintings = [...document.querySelectorAll('figure')];
 
     $('filter').addEventListener('input', (event) => {
       const wanted = plain(event.target.value);

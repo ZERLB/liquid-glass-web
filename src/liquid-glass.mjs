@@ -1,11 +1,13 @@
 /**
  * Liquid Glass Web: tab bar with a travelling lens that makes room for the page, segmented control,
- * and edges that bend the light.
+ * menu, and edges that bend the light.
  * No dependencies. Motion runs on the Web Animations API.
  */
 
 const TAB = '.lg-tab';
 const SEGMENT = '.lg-seg-tab';
+const MENU_ITEM = '.lg-menu-item';
+const OFF = ':disabled, [aria-disabled="true"]';
 const DEFAULT_DURATION = 400;
 const DRAG_START = 6; // pixels a press travels sideways before it drags the lens
 const MINIMIZE_AFTER = 32; // pixels scrolled down before the bar gives way
@@ -35,44 +37,82 @@ function isShown(item) {
   return item.getClientRects().length > 0;
 }
 
+/** The native radio button of a segment that is its label. */
+function radioOf(item) {
+  return item.querySelector('input[type="radio"]');
+}
+
 function isEnabled(item) {
-  return !item.disabled && item.getAttribute('aria-disabled') !== 'true';
+  return !item.matches(OFF) && !radioOf(item)?.matches(OFF);
+}
+
+function reachableIn(root, selector) {
+  return itemsOf(root, selector).filter((item) => isShown(item) && isEnabled(item));
+}
+
+/** The item of `root` that an event happened in. */
+function itemAt(root, selector, event) {
+  const item = event.target instanceof Element ? event.target.closest(selector) : null;
+  return item && root.contains(item) ? item : null;
 }
 
 function isRtl(root) {
   return getComputedStyle(root).direction === 'rtl';
 }
 
+/** -1 is a place too: no item is active. */
 function clampIndex(index, count) {
-  return Math.max(0, Math.min(count - 1, Math.trunc(Number(index)) || 0));
+  return Math.max(-1, Math.min(count - 1, Math.trunc(Number(index)) || 0));
 }
 
 function currentIndex(root) {
   return Number(root.dataset.index) || 0;
 }
 
-/** Start from `initialIndex`, then `data-index`, then whatever the markup already marks as active. */
+/** Which native radio button is checked, or undefined when the items have none. */
+function checkedIndex(root, selector) {
+  const radios = itemsOf(root, selector).map(radioOf);
+  return radios.some(Boolean) ? radios.findIndex((radio) => radio?.checked) : undefined;
+}
+
+/**
+ * Start from `initialIndex`, then `data-index`, then whatever the markup already marks as active, then the first
+ * item. With links there may be none: the page is one that the bar does not lead to.
+ */
 function startIndex(root, selector, options) {
-  const given = options.initialIndex ?? root.dataset.index;
+  const given = options.initialIndex ?? checkedIndex(root, selector) ?? root.dataset.index;
   if (given !== undefined) return given;
-  return itemsOf(root, selector).findIndex((item) =>
+  const items = itemsOf(root, selector);
+  const marked = items.findIndex((item) =>
     item.matches(
       '[aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])'
     )
   );
+  return marked === -1 && !items.every((item) => item.matches('a:not([role])')) ? 0 : marked;
+}
+
+/** The item that is active now. A control that was empty until now has none yet, so it starts. */
+function liveIndex(root, selector, options) {
+  return checkedIndex(root, selector) ?? root.dataset.index ?? startIndex(root, selector, options);
 }
 
 /**
  * Expose the active item the way its role expects. Tabs and radios are one Tab stop with arrow keys;
- * links and plain buttons keep their own place in the tab order.
+ * links and plain buttons keep their own place in the tab order, and native radio buttons know all this.
  */
 function markActive(items, active) {
+  // The Tab stop has to be an item that the keyboard can reach, whichever is active.
+  const reachable = items.filter((item) => isShown(item) && isEnabled(item));
+  const stop = reachable.length && !reachable.includes(items[active]) ? reachable[0] : items[active];
   items.forEach((item, i) => {
     const on = i === active;
     const role = item.getAttribute('role');
-    if (role === 'tab' || role === 'radio') {
+    const radio = radioOf(item);
+    if (radio) {
+      if (radio.checked !== on) radio.checked = on;
+    } else if (role === 'tab' || role === 'radio') {
       item.setAttribute(role === 'tab' ? 'aria-selected' : 'aria-checked', String(on));
-      item.setAttribute('tabindex', on ? '0' : '-1');
+      item.setAttribute('tabindex', item === stop ? '0' : '-1');
     } else if (item.matches(`button${SEGMENT}`)) {
       item.setAttribute('aria-pressed', String(on));
     } else if (on) {
@@ -83,8 +123,12 @@ function markActive(items, active) {
   });
 }
 
-/** The click opens a new tab, saves a file or starts another app (tel:, mailto:), so this page stays where it is. */
+/**
+ * The click opens a menu, a dialog or a new tab, saves a file or starts another app (tel:, mailto:), so this page
+ * stays where it is.
+ */
 function opensElsewhere(item, event) {
+  if (item.matches('[popovertarget], [command]:not([command^="--"])')) return true;
   if (!item.matches('a[href]')) return false;
   return (
     event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
@@ -103,18 +147,31 @@ function leavesPage(item) {
 function bindControl(root, selector, { select, refresh, restore }) {
   let departure = null; // the click on a link that is taking this page away, and the tab it was on
 
-  const itemFrom = (event) => {
-    const item = event.target instanceof Element ? event.target.closest(selector) : null;
-    return item && root.contains(item) ? item : null;
+  // A link has no `disabled`: with aria-disabled it says that it is off, and here it is. Before its own listeners, so
+  // that a router sees it too.
+  const onOff = (event) => {
+    const item = itemAt(root, selector, event);
+    if (item && !isEnabled(item)) event.preventDefault();
   };
 
   const onClick = (event) => {
-    const item = itemFrom(event);
-    if (!item || !isEnabled(item) || opensElsewhere(item, event)) return;
+    const item = itemAt(root, selector, event);
+    if (!item || !isEnabled(item) || radioOf(item) || opensElsewhere(item, event)) return;
     const from = currentIndex(root);
     select(itemsOf(root, selector).indexOf(item));
     // A router that handles the link itself cancels the click after this, so that is checked on the way back.
     if (leavesPage(item) && (!departure || departure.click.defaultPrevented)) departure = { click: event, from };
+  };
+
+  // Native radio buttons do their own work, with a click or with the arrow keys, and then tell.
+  const onRadio = (event) => {
+    const item = itemAt(root, selector, event);
+    if (item && event.target === radioOf(item)) select(itemsOf(root, selector).indexOf(item));
+  };
+
+  // A form puts its radio buttons back right after this event.
+  const onReset = (event) => {
+    if (itemsOf(root, selector).some((item) => radioOf(item)?.form === event.target)) setTimeout(refresh);
   };
 
   // Back and Forward can bring the page back exactly as it was left: with the lens on the tab of another page.
@@ -126,12 +183,11 @@ function bindControl(root, selector, { select, refresh, restore }) {
   const onKeydown = (event) => {
     // Leave browser shortcuts alone: Alt+Left is Back.
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const item = itemFrom(event);
+    const item = itemAt(root, selector, event);
     const role = item?.getAttribute('role');
     if (role !== 'tab' && role !== 'radio') return;
 
-    const items = itemsOf(root, selector);
-    const reachable = items.filter((other) => isShown(other) && isEnabled(other));
+    const reachable = reachableIn(root, selector);
     if (reachable.length === 0) return;
     const at = reachable.indexOf(item);
     const forward = isRtl(root) ? 'ArrowLeft' : 'ArrowRight';
@@ -150,12 +206,15 @@ function bindControl(root, selector, { select, refresh, restore }) {
       return;
     }
     event.preventDefault();
-    select(items.indexOf(next));
+    select(itemsOf(root, selector).indexOf(next));
     next.focus();
   };
 
+  root.addEventListener('click', onOff, true);
   root.addEventListener('click', onClick);
+  root.addEventListener('change', onRadio);
   root.addEventListener('keydown', onKeydown);
+  window.addEventListener('reset', onReset);
   window.addEventListener('pageshow', onPageShow);
 
   // Sizes change with the window, a late font or a translated label; items come and go with the app.
@@ -176,8 +235,11 @@ function bindControl(root, selector, { select, refresh, restore }) {
   children?.observe(root, { childList: true, subtree: true });
 
   return () => {
+    root.removeEventListener('click', onOff, true);
     root.removeEventListener('click', onClick);
+    root.removeEventListener('change', onRadio);
     root.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('reset', onReset);
     window.removeEventListener('pageshow', onPageShow);
     sizes?.disconnect();
     children?.disconnect();
@@ -220,7 +282,12 @@ function tabBarGeometry(bar) {
     const slot = Math.max(0, slots.indexOf(tabs[index]));
     return (style.direction === 'rtl' ? slots.length - 1 - slot : slot) * slotWidth;
   };
-  return { tabs, count: tabs.length, slotCount: slots.length, offsetOf };
+  return { tabs, slots, slotWidth, offsetOf };
+}
+
+/** While no active tab is on screen, the bar carries data-lg-none and the lens is out of sight. */
+function hasLens(root) {
+  return !root.hasAttribute('data-lg-none');
 }
 
 function stopAnimations(bar) {
@@ -260,11 +327,14 @@ function resumeFrom(live, steps, at) {
 
 export function setTabBarIndex(bar, index) {
   if (!bar) return 0;
-  const { tabs, count, slotCount, offsetOf } = tabBarGeometry(bar);
-  if (count === 0) return 0;
-  const active = clampIndex(index, count);
-  bar.style.setProperty('--lg-n', String(slotCount));
-  bar.style.setProperty('--lg-x', `${offsetOf(active).toFixed(2)}px`);
+  const { tabs, slots, offsetOf } = tabBarGeometry(bar);
+  if (tabs.length === 0) return 0;
+  const active = clampIndex(index, tabs.length);
+  const onScreen = slots.includes(tabs[active]);
+  bar.style.setProperty('--lg-n', String(slots.length));
+  if (onScreen) bar.style.setProperty('--lg-x', `${offsetOf(active).toFixed(2)}px`);
+  else setMinimized(bar, false); // it would leave nothing
+  bar.toggleAttribute('data-lg-none', !onScreen);
   bar.dataset.index = String(active);
   bar.setAttribute('data-lg-placed', ''); // from here on the lens shows the active tab, not the stylesheet
   markActive(tabs, active);
@@ -273,21 +343,22 @@ export function setTabBarIndex(bar, index) {
 
 export function moveTabBarTo(bar, targetIndex, options = {}) {
   if (!bar) return [];
-  const { tabs, count, offsetOf } = tabBarGeometry(bar);
-  if (count === 0) return [];
+  const { tabs, offsetOf } = tabBarGeometry(bar);
+  if (tabs.length === 0) return [];
 
-  const from = clampIndex(bar.dataset.index, count);
-  const to = clampIndex(targetIndex, count);
+  const from = clampIndex(bar.dataset.index, tabs.length);
+  const to = clampIndex(targetIndex, tabs.length);
   if (to === from && !options.force) return [];
 
   const lens = bar.querySelector('.lg-lens');
   const fill = bar.querySelector('.lg-lens-fill');
   const bubble = bar.querySelector('.lg-lens-bubble');
-  const fromIcon = tabs[from].querySelector('svg');
-  const toIcon = tabs[to].querySelector('svg');
+  const fromIcon = tabs[from]?.querySelector('svg');
+  const toIcon = tabs[to]?.querySelector('svg');
 
   // Another move or a finger may have left the lens anywhere. Let go of the finger only after measuring.
   const dragged = isDragging(bar);
+  const visible = dragged || hasLens(bar);
   const midFlight = (runningAnimations.get(bar) || []).some((animation) => animation.playState === 'running');
   const live = {
     lens: poseOf(lens, offsetOf(from)),
@@ -310,9 +381,11 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
     if (animation) animations.push(animation);
   };
 
-  if (prefersReducedMotion()) {
-    // The lens is already in its new place: fade it in there instead of moving it.
-    play(fill, [{ opacity: 0 }, { opacity: 1 }], { duration: Math.min(duration, 150), easing: 'ease-out' });
+  if (prefersReducedMotion() || !visible || !hasLens(bar)) {
+    // The lens is already in its new place, or on its way out of sight: fade it there instead of moving it.
+    const fade = { duration: Math.min(duration, 150), easing: 'ease-out' };
+    if (hasLens(bar)) play(fill, [{ opacity: 0 }, { opacity: 1 }], fade);
+    else if (visible) play(lens, [{ opacity: 1 }, { opacity: 0 }], fade);
     runningAnimations.set(bar, animations);
     return animations;
   }
@@ -399,13 +472,12 @@ function stopDragging(bar) {
 
 /** The lens under the finger, between the first tab and the last. */
 function followFinger(bar, clientX) {
-  const { tabs, slotCount, offsetOf } = tabBarGeometry(bar);
+  const { slots, slotWidth } = tabBarGeometry(bar);
   const box = bar.getBoundingClientRect();
   const zoom = box.width / bar.offsetWidth || 1; // the bar swells while it is held
-  const slotWidth = Math.abs(offsetOf(tabs.length - 1) - offsetOf(0)) / Math.max(1, slotCount - 1);
   const paddingLeft = parseFloat(getComputedStyle(bar).paddingLeft) || 0;
   const x = (clientX - box.left) / zoom - paddingLeft - slotWidth / 2;
-  bar.style.setProperty('--lg-x', `${Math.max(0, Math.min(slotWidth * (slotCount - 1), x)).toFixed(2)}px`);
+  bar.style.setProperty('--lg-x', `${Math.max(0, Math.min(slotWidth * (slots.length - 1), x)).toFixed(2)}px`);
 }
 
 /**
@@ -417,14 +489,12 @@ function bindDrag(root, selector, { canStart, start, follow, settle }) {
   let press = null;
   let justDragged = false;
 
-  const reachable = () => itemsOf(root, selector).filter((item) => isShown(item) && isEnabled(item));
-
   const nearest = (clientX) => {
     const distance = (item) => {
       const { left, width } = item.getBoundingClientRect();
       return Math.abs(left + width / 2 - clientX);
     };
-    const items = reachable();
+    const items = reachableIn(root, selector);
     return items.reduce((best, item) => (distance(item) < distance(best) ? item : best), items[0]);
   };
 
@@ -441,7 +511,7 @@ function bindDrag(root, selector, { canStart, start, follow, settle }) {
     }
     if (!press.under) {
       if (!event.buttons) press = null; // a mouse that was let go outside the control
-      if (!press || Math.abs(event.clientX - press.x) < DRAG_START || reachable().length < 2) return;
+      if (!press || Math.abs(event.clientX - press.x) < DRAG_START || reachableIn(root, selector).length < 2) return;
       root.setPointerCapture(press.id);
       start();
       root.setAttribute('data-lg-dragging', '');
@@ -460,7 +530,7 @@ function bindDrag(root, selector, { canStart, start, follow, settle }) {
     justDragged = open;
     setTimeout(() => (justDragged = false)); // with a finger there is no such click
     if (open && under !== itemsOf(root, selector)[currentIndex(root)]) {
-      if (root.matches(':focus-within')) under.focus({ preventScroll: true });
+      if (root.matches(':focus-within')) (radioOf(under) ?? under).focus({ preventScroll: true });
       under.click(); // a real click, so links and the page's own handlers work as with a tap
     }
     // Same item, a cancelled gesture, or a click that the page kept for itself: back to the active item.
@@ -548,7 +618,7 @@ function bindMinimize(bar, scroller) {
     travelled = Math.sign(step) === Math.sign(travelled) ? travelled + step : step;
     if (top <= MINIMIZE_AFTER || travelled < -OPEN_AFTER) setMinimized(bar, false);
     // Never take a tab away from someone who is moving through the bar with the keyboard.
-    else if (travelled > MINIMIZE_AFTER && !bar.querySelector(':focus-visible')) setMinimized(bar, true);
+    else if (travelled > MINIMIZE_AFTER && hasLens(bar) && !bar.querySelector(':focus-visible')) setMinimized(bar, true);
   };
 
   const onFocus = (event) => event.target.matches(':focus-visible') && setMinimized(bar, false);
@@ -611,7 +681,7 @@ export function initTabBar(bar, optionsOrCallback) {
     return animations;
   };
   const refresh = () => {
-    if (!isDragging(bar)) setTabBarIndex(bar, currentIndex(bar));
+    if (!isDragging(bar)) setTabBarIndex(bar, liveIndex(bar, TAB, options));
   };
 
   const restore = (index) => {
@@ -664,19 +734,21 @@ function placeSegment(track, index, behavior) {
   const active = clampIndex(index, segments.length);
   const segment = segments[active];
   const lens = track.querySelector('.lg-seg-lens');
-  // First placement, or the control was hidden: appear in place instead of growing in from the left.
-  const appearing = lens && !(parseFloat(track.style.getPropertyValue('--lg-seg-w')) > 0);
+  // First placement, or there was no lens to see: appear in place instead of coming from the left.
+  const appearing = lens && !(track.hasAttribute('data-lg-placed') && hasLens(track));
   if (appearing) lens.style.transition = 'none';
+  const onScreen = !!segment && isShown(segment);
   track.dataset.index = String(active);
   track.setAttribute('data-lg-placed', '');
+  track.toggleAttribute('data-lg-none', !onScreen);
   stopDragging(track);
-  placeSegmentLens(track, segment);
+  if (onScreen) placeSegmentLens(track, segment);
   if (appearing) {
     void lens.offsetWidth; // apply the new place before transitions come back
     lens.style.transition = '';
   }
   markActive(segments, active);
-  revealSegment(track, segment, behavior);
+  if (onScreen) revealSegment(track, segment, behavior);
   return active;
 }
 
@@ -703,7 +775,7 @@ export function initSegmented(track, optionsOrCallback) {
     if (options.drag !== false) track.style.touchAction = trackScrolls(track) ? '' : LENS_TOUCH;
   };
   const refresh = () => {
-    if (!isDragging(track)) restore(currentIndex(track));
+    if (!isDragging(track)) restore(liveIndex(track, SEGMENT, options));
   };
 
   restore(startIndex(track, SEGMENT, options));
@@ -721,6 +793,127 @@ export function initSegmented(track, optionsOrCallback) {
   return register(track, { setIndex: select, refresh }, () => {
     unbind();
     unbindDrag?.();
+  });
+}
+
+/* ============================================================================
+   Menu: a native popover, with the roles and the keys of a menu
+   ============================================================================ */
+
+export function initMenu(menu, onSelect) {
+  if (!menu) return { destroy: () => {} };
+  controllers.get(menu)?.destroy();
+
+  const tree = menu.getRootNode(); // the document, or the web component that the menu is in
+  const id = CSS.escape(menu.id);
+  const buttons = `[popovertarget="${id}"]:not([popovertargetaction="hide"]), [commandfor="${id}"]:not([command="hide-popover"])`;
+  const named = menu.matches('[aria-label], [aria-labelledby]');
+  let opener = null;
+  let fromEnd = false;
+
+  /** Say what each part is, unless the page already does. Items and buttons may come and go with the app. */
+  const prepare = () => {
+    const say = (el, name, value) => el.hasAttribute(name) || el.setAttribute(name, value);
+    say(menu, 'role', 'menu');
+    itemsOf(menu, MENU_ITEM).forEach((item) => {
+      say(item, 'role', 'menuitem');
+      item.tabIndex = -1; // the arrows move inside a menu, and Tab leaves it
+    });
+    tree.querySelectorAll(buttons).forEach((button) => say(button, 'aria-haspopup', 'menu'));
+  };
+  const focusFirst = () => {
+    const items = reachableIn(menu, MENU_ITEM);
+    const first = items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0];
+    (fromEnd ? items.at(-1) : first)?.focus();
+    fromEnd = false;
+  };
+
+  const onBeforeToggle = ({ newState, source }) => {
+    if (newState === 'open') {
+      prepare();
+      // The button that was pressed, as a menu can have many. Safari does not focus a button that is clicked.
+      opener = source ?? tree.activeElement?.closest(buttons) ?? tree.querySelector(buttons);
+      if (!named && opener) menu.ariaLabelledByElements = [opener];
+    } else if (menu.contains(tree.activeElement)) {
+      opener?.focus({ preventScroll: true });
+    }
+  };
+
+  const onToggle = ({ newState }) => newState === 'open' && focusFirst();
+
+  // The arrows that open a menu from its button.
+  const onButtonKey = (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const button = event.target instanceof Element ? event.target.closest(buttons) : null;
+    if (!button || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+    event.preventDefault();
+    fromEnd = event.key === 'ArrowUp';
+    if (menu.matches(':popover-open')) focusFirst();
+    else button.click();
+  };
+
+  const onKeydown = (event) => {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Tab') {
+      menu.hidePopover(); // the focus is on the button again, and goes on from there
+      return;
+    }
+    const items = reachableIn(menu, MENU_ITEM);
+    const at = items.indexOf(itemAt(menu, MENU_ITEM, event));
+    let next;
+    if (event.key === 'ArrowDown') next = items[(at + 1) % items.length];
+    else if (event.key === 'ArrowUp') next = items.at(at < 1 ? -1 : at - 1);
+    else if (event.key === 'Home') next = items[0];
+    else if (event.key === 'End') next = items.at(-1);
+    else if (event.key.length === 1 && event.key !== ' ') {
+      const typed = event.key.toLowerCase();
+      next = [...items.slice(at + 1), ...items.slice(0, at + 1)].find((item) =>
+        item.textContent.trim().toLowerCase().startsWith(typed)
+      );
+    }
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  };
+
+  // One item lit at a time, whether it is the mouse or the keyboard.
+  const onPointerMove = (event) => {
+    const item = itemAt(menu, MENU_ITEM, event);
+    if (event.pointerType === 'mouse' && item && isEnabled(item)) item.focus({ preventScroll: true });
+  };
+
+  const onClick = (event) => {
+    const item = itemAt(menu, MENU_ITEM, event);
+    if (!item) return;
+    if (!isEnabled(item)) {
+      event.preventDefault();
+      return;
+    }
+    const role = item.getAttribute('role');
+    if (role === 'menuitemradio') {
+      const group = item.closest('[role="group"]') ?? menu;
+      itemsOf(group, '[role="menuitemradio"]').forEach((other) => other.setAttribute('aria-checked', String(other === item)));
+    } else if (role === 'menuitemcheckbox') {
+      item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') !== 'true'));
+    }
+    menu.hidePopover();
+    onSelect?.(itemsOf(menu, MENU_ITEM).indexOf(item), item);
+  };
+
+  const listeners = [
+    [menu, 'beforetoggle', onBeforeToggle],
+    [menu, 'toggle', onToggle],
+    [menu, 'keydown', onKeydown],
+    [menu, 'pointermove', onPointerMove],
+    [menu, 'click', onClick],
+    [tree, 'keydown', onButtonKey],
+  ];
+  prepare();
+  listeners.forEach(([target, type, listener]) => target.addEventListener(type, listener));
+
+  return register(menu, {}, () => {
+    listeners.forEach(([target, type, listener]) => target.removeEventListener(type, listener));
+    if (!named) menu.removeAttribute('aria-labelledby');
   });
 }
 
@@ -877,6 +1070,7 @@ export const LiquidGlass = {
   setTabBarIndex,
   initSegmented,
   setSegmentedIndex,
+  initMenu,
   canRefract,
   refract,
   setTheme,

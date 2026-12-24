@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.4.0 (2026-12-24)
+
+### Added
+
+- `.lg-menu`: a menu that opens next to its button and turns to the other side when there is no room. It is a native popover, so it opens and closes with no script. `initMenu()` adds the arrow keys, the roles for screen readers, choices that stay marked and a function for the item that is chosen.
+- `.lg-slider`: a slider on a native range input that fills up to its value, with no script, in both reading directions.
+- `.lg-group`: several buttons in one piece of glass.
+- The segmented control works with native radio buttons, so it sends its value with a form, is reset with it and needs no ARIA.
+- `-1` is no active item, in `setIndex()`, `moveTo()` and `initialIndex`.
+- The README shows how to use it with Vue, Svelte and Tailwind CSS 4.
+
+### Changed
+
+- `-1` used to select the first item.
+- A bar of links with none marked as the current page has no lens. It used to mark the first one.
+
+### Fixed
+
+- With the last tab hidden, the lens stayed on the first tab while it was dragged.
+- When the active tab is hidden, so is the lens. It used to go to the first tab, and the keyboard could not enter the bar.
+- A link with `aria-disabled="true"` no longer opens its page.
+- A button of the bar that opens a menu or a dialog no longer takes the lens.
+- A bar that starts empty, with its tabs added later, starts on `initialIndex` or on the tab that is marked active, and not always on the first.
+- Disabled buttons and text fields look disabled.
+- A class of your page that sets the `position` of a glass element, or of something inside it, wins in any order.
+
 ## 1.3.1 (2026-12-23)
 
 ### Fixed

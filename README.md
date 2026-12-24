@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml)
 
-A tab bar with a glass lens that travels from tab to tab, slides under a finger and makes room for the page while you scroll. With it, a segmented control, a switch, badges, and translucent buttons, labels and text fields, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
+A tab bar with a glass lens that travels from tab to tab, slides under a finger and makes room for the page while you scroll. With it, a menu, a slider, a switch, a segmented control, badges, and translucent buttons, labels and text fields, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
@@ -13,17 +13,17 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.1/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.3.1/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.4.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.3.1
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.4.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -82,6 +82,8 @@ Use links inside a `<nav>`, without roles. The lens starts on the one marked as 
 </nav>
 ```
 
+On a page that none of them leads to, mark none: the bar has no lens there. A button of the bar that opens a menu or a dialog, with `popovertarget` or `command`, leaves the lens where it is.
+
 ### Badges
 
 Put the count after the icon and the label. An empty badge is a dot.
@@ -119,7 +121,7 @@ The second argument of `initTabBar` is the `onChange` function or an object:
 | Option | Default | What it does |
 | --- | --- | --- |
 | `onChange(index, item)` | none | Runs after the active tab changes |
-| `initialIndex` | the tab marked active in the HTML, or the first | Where the lens starts |
+| `initialIndex` | the tab marked active in the HTML, or the first | Where the lens starts. `-1` is no tab |
 | `drag` | `true` | Press the lens and slide it: the tab under it opens on release |
 | `minimize` | `false` | Leave only the active tab while people scroll down. `true` or the element that scrolls |
 | `duration` | `400` | Length of the trip, in milliseconds |
@@ -132,7 +134,7 @@ It returns a controller:
 
 | Method | What it does |
 | --- | --- |
-| `moveTo(index)` | Moves the lens and calls `onChange` |
+| `moveTo(index)` | Moves the lens and calls `onChange`. `-1` leaves no active tab |
 | `setIndex(index)` | Changes the tab with no animation and without calling `onChange` |
 | `refresh()` | Measures again. Resizes and added or removed tabs are already followed |
 | `destroy()` | Removes listeners and observers |
@@ -155,6 +157,52 @@ initSegmented(document.getElementById('size'), (index) => console.log(index));
 
 It accepts `initialIndex`, `drag` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`. When the options do not fit, a swipe scrolls them instead of dragging the lens.
 
+### In a form
+
+With native radio buttons it sends its value, works with the keyboard and can be reset with its form, and needs no ARIA. Without the script it still works, and only loses the trip of the lens.
+
+```html
+<fieldset id="size" class="lg-segmented">
+  <span class="lg-seg-lens" aria-hidden="true"></span>
+  <label class="lg-seg-tab"><input type="radio" name="size" value="s" checked>Small</label>
+  <label class="lg-seg-tab"><input type="radio" name="size" value="l">Large</label>
+</fieldset>
+```
+
+## Menu
+
+A native popover that opens next to its button, above it or to its other side when there is no room.
+
+```html
+<button class="lg-glass lg-btn lg-btn-pill" type="button" popovertarget="more">More</button>
+
+<div id="more" class="lg-glass lg-menu" popover>
+  <button class="lg-menu-item" type="button"><svg aria-hidden="true">…</svg>Share</button>
+  <button class="lg-menu-item" type="button">Duplicate</button>
+  <hr>
+  <button class="lg-menu-item" type="button">Delete</button>
+</div>
+```
+
+```js
+import { initMenu } from 'liquid-glass-web';
+
+initMenu(document.getElementById('more'), (index, item) => console.log(item.textContent));
+```
+
+It opens and closes without the script, which adds the arrow keys, the roles for screen readers and the function that runs when an item is chosen. Items can be links. For a choice that stays marked, give the items `role="menuitemradio"` or `role="menuitemcheckbox"`, with `aria-checked`. Several buttons can open the same menu.
+
+`initMenu` returns `destroy`.
+
+## Slider
+
+```html
+<label for="volume">Volume</label>
+<input id="volume" class="lg-slider" type="range" value="40">
+```
+
+It is a range input, so `min`, `max`, `step` and `disabled` work as always, and it fills up to its value with no script.
+
 ## Switch
 
 ```html
@@ -165,6 +213,17 @@ It accepts `initialIndex`, `drag` and `onChange`, and returns `setIndex`, `refre
 ```
 
 It is a checkbox, so it needs no script, works with the keyboard and goes along with its form.
+
+## Buttons
+
+`.lg-btn` is round, for an icon. Add `.lg-btn-pill` for a text label. To put several in one piece of glass:
+
+```html
+<div class="lg-glass lg-group">
+  <button class="lg-btn" type="button" aria-label="Back"><svg aria-hidden="true">…</svg></button>
+  <button class="lg-btn lg-btn-pill" type="button">Edit</button>
+</div>
+```
 
 ## Bent edges
 
@@ -211,6 +270,9 @@ The bottom one is thin, for pages of pictures. When text scrolls behind the tab 
 | `role="radio"` | `aria-checked` | One Tab stop. The four arrows, Home and End |
 | Link | `aria-current="page"` | Every link is a Tab stop |
 | Segment without a role | `aria-pressed` | Every button is a Tab stop |
+| Segment with a radio button | `checked`, by the browser | One Tab stop. The four arrows |
+| Menu item | `aria-checked`, in a choice | Up, Down, Home, End, or its first letter. Escape closes. Up or Down opens it from its button |
+| Slider | its value, by the browser | One Tab stop. The four arrows, Home and End |
 | Switch | `checked`, by the browser | One Tab stop. Space |
 
 Left and Right follow the reading direction. The styles also respond to reduced motion, reduced transparency, more contrast and Windows contrast themes, and use solid surfaces where `backdrop-filter` is missing.
@@ -230,7 +292,7 @@ Variables you set in your own `:root` win in light and in dark:
 | --- | --- | --- | --- |
 | `--lg-ink` | `#111112` | `#ffffff` | Text and icons |
 | `--lg-ink-muted` | `#52525b` | `#a1a2aa` | Secondary text |
-| `--lg-accent` | `#0064d4` | `#4b93ff` | Focus ring |
+| `--lg-accent` | `#0064d4` | `#4b93ff` | Focus ring, and the full part of a slider |
 | `--lg-bg` | `#fafafa` | `#0a0a0a` | Page color, for the scroll fades |
 | `--lg-tint-opacity` | `0.72` to `0.78` | `0.62` to `0.72` | Opacity of tinted glass, by component |
 | `--lg-tabbar-max-width` | `420px` | same | Width of the bar on large screens |
@@ -238,14 +300,53 @@ Variables you set in your own `:root` win in light and in dark:
 | `--lg-tabbar-min-size` | `48px` | same | Size of the bar while only one tab shows |
 | `--lg-badge` | `#d70015` | same | Badges, under white text |
 | `--lg-switch-on` | `#248a3d` | `#2aa148` | Switch, on |
-| `--lg-switch-off` | `#8e8e93` | `#636366` | Switch, off |
+| `--lg-switch-off` | `#8e8e93` | `#636366` | Switch, off, and the empty part of a slider |
+| `--lg-tint-menu` | white, 74% | `#26262a`, 74% | Glass of the menu |
 | `--lg-fade-top-height` | `112px` | same | Height of the top fade |
 | `--lg-fade-bottom-height` | `28px` | same | Height of the bottom fade |
 | `--lg-fade-bottom-opacity` | `0.48` | same | Strength of the bottom fade, from 0 to 1 |
 
-## React
+## With a framework
 
-[examples/react-example.tsx](./examples/react-example.tsx) is a typed component that you can copy. It works in Strict Mode.
+**React:** [examples/react-example.tsx](./examples/react-example.tsx) is a typed component that you can copy. It works in Strict Mode.
+
+**Vue:** start it when the component is mounted.
+
+```vue
+<script setup>
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { initTabBar } from 'liquid-glass-web';
+import 'liquid-glass-web/css';
+
+const emit = defineEmits(['change']);
+const bar = useTemplateRef('bar'); // <div ref="bar" class="lg-glass lg-tabbar" …>
+let control;
+
+onMounted(() => (control = initTabBar(bar.value, (index) => emit('change', index))));
+onBeforeUnmount(() => control.destroy());
+</script>
+```
+
+**Svelte:** an attachment, with its clean-up.
+
+```svelte
+<script>
+  import { initTabBar } from 'liquid-glass-web';
+  import 'liquid-glass-web/css';
+
+  let { onchange } = $props();
+  const glass = (bar) => initTabBar(bar, (index) => onchange(index)).destroy;
+</script>
+
+<div {@attach glass} class="lg-glass lg-tabbar" role="tablist" aria-label="Sections">…</div>
+```
+
+**Tailwind CSS 4:** import the styles into a layer, so that your utilities win over them.
+
+```css
+@import "tailwindcss";
+@import "liquid-glass-web/css" layer(components);
+```
 
 ## Browsers and limits
 
@@ -267,10 +368,13 @@ To report a bug or send a change, see [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## En español
 
-Barra de pestañas con una lente de vidrio que viaja de una a otra, control segmentado, interruptor, globos de aviso, y botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
+Barra de pestañas con una lente de vidrio que viaja de una a otra, menú, deslizador, interruptor, control segmentado, globos de aviso, y botones, etiquetas y campos de texto translúcidos, inspirados en iOS 26. Es CSS y JavaScript, sin dependencias.
 
 - **Para usarla:** copia el ejemplo de [Tab bar](#tab-bar) y llama a `initTabBar`. Si las pestañas llevan a otras páginas, usa enlaces, como en [Links between pages](#links-between-pages).
 - **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. También en el control segmentado. Se apaga con `drag: false`.
+- **Menú:** un `popover` con la clase `lg-menu` que sale junto a su botón. `initMenu` le pone las flechas del teclado y avisa qué se eligió.
+- **Deslizador:** un `<input type="range">` con la clase `lg-slider`. Se rellena solo, sin JavaScript.
+- **En formularios:** el control segmentado funciona con botones de opción normales, como en [In a form](#in-a-form).
 - **Deja lugar a la página:** con `minimize: true`, al bajar sólo queda la pestaña activa y al subir vuelve la barra completa.
 - **Globos de aviso:** `<span class="lg-badge">3</span>` después del icono y su nombre. Vacío es un punto.
 - **Interruptor:** una casilla normal con la clase `lg-switch` y `role="switch"`, sin JavaScript.

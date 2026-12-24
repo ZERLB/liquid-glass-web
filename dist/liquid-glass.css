@@ -24,6 +24,7 @@
   --lg-tint-pill: rgba(255, 255, 255, 0.28);
   --lg-tint-input: rgba(255, 255, 255, 0.58);
   --lg-tint-card: rgba(255, 255, 255, 0.78);
+  --lg-tint-menu: rgba(255, 255, 255, 0.74);
 
   /* Multi-layer specular inset rim highlights (light mode) */
   --lg-rim-light:
@@ -133,6 +134,7 @@
     --lg-tint-pill: rgba(255, 255, 255, 0.115);
     --lg-tint-input: rgba(28, 28, 32, 0.68);
     --lg-tint-card: rgba(255, 255, 255, 0.055);
+    --lg-tint-menu: rgba(38, 38, 42, 0.74);
     --lg-rim-light:
       inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
       inset 0 1px 0 rgba(255, 255, 255, 0.0764),
@@ -208,6 +210,7 @@
   --lg-tint-pill: rgba(255, 255, 255, 0.115);
   --lg-tint-input: rgba(28, 28, 32, 0.68);
   --lg-tint-card: rgba(255, 255, 255, 0.055);
+  --lg-tint-menu: rgba(38, 38, 42, 0.74);
   --lg-rim-light:
     inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
     inset 0 1px 0 rgba(255, 255, 255, 0.0764),
@@ -324,8 +327,12 @@
   inherits: false;
 }
 
-.lg-glass {
+/* No specificity: a class of yours that places the glass, or something in it, wins in any order. */
+:where(.lg-glass, .lg-glass > *) {
   position: relative;
+}
+
+.lg-glass {
   border-radius: var(--lg-radius, 999px);
   background-color: var(--lg-tint);
   -webkit-backdrop-filter: var(--lg-filter);
@@ -342,10 +349,6 @@
   border-radius: inherit;
   background: var(--lg-grad-top), var(--lg-grad-sides);
   pointer-events: none;
-}
-
-.lg-glass > * {
-  position: relative;
 }
 
 /* ============================================================================
@@ -366,16 +369,20 @@
   transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1);
 }
 
-.lg-btn:active {
+.lg-btn:where(:not(:disabled, [aria-disabled="true"])):active {
   transform: scale(1.06);
 }
 
-.lg-btn:focus-visible,
-.lg-tab:focus-visible,
-.lg-seg-tab:focus-visible,
-.lg-switch:focus-visible {
+:is(.lg-btn, .lg-tab, .lg-seg-tab, .lg-switch):focus-visible,
+.lg-seg-tab:has(:focus-visible) {
   outline: 2px solid var(--lg-accent);
   outline-offset: 2px;
+}
+
+:is(.lg-btn, .lg-tab, .lg-seg-tab, .lg-menu-item):is(:disabled, [aria-disabled="true"], :has(> input:disabled)),
+.lg-input:has(:is(input, textarea):disabled) {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .lg-btn svg {
@@ -403,6 +410,20 @@
   white-space: nowrap;
   background-color: var(--lg-tint-pill);
   box-shadow: var(--lg-rim-light-sm), var(--lg-edge), var(--lg-shadow);
+}
+
+/* Several buttons in one piece of glass. */
+.lg-group {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: 4px;
+}
+
+.lg-group > .lg-btn {
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
 }
 
 /* ============================================================================
@@ -522,6 +543,149 @@
 .lg-switch:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* ============================================================================
+   Slider: a native range input, no script
+   ============================================================================ */
+.lg-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  outline: none; /* the thumb takes it */
+  background: none;
+  vertical-align: middle;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.lg-slider:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Only Firefox can paint the part of the track that is filled. In the others the thumb does it: it draws one color to
+   each side, far beyond both ends, and the input cuts what is left over. */
+@supports selector(::-webkit-slider-thumb) {
+  .lg-slider {
+    overflow: hidden;
+  }
+}
+
+.lg-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 38px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  border-image: linear-gradient(to right, var(--lg-accent) 50%, var(--lg-switch-off) 0) 0 1 / calc(50% - 3px) 100vw / 0 100vw;
+  transition: scale 0.2s ease-out, background-color 0.2s, box-shadow 0.2s;
+}
+
+.lg-slider:dir(rtl)::-webkit-slider-thumb {
+  border-image-source: linear-gradient(to left, var(--lg-accent) 50%, var(--lg-switch-off) 0);
+}
+
+/* Chrome 116 and Safari 26 can also tell where the thumb is, from 0 to 1, so there the track has round ends and the
+   thumb has room to grow. They do not agree on right-to-left pages, which keep the drawing above. */
+@property --lg-slider-value {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@keyframes lg-slider-value {
+  from {
+    --lg-slider-value: 1;
+  }
+}
+
+@supports (timeline-scope: --lg-slider) {
+  .lg-slider:dir(ltr) {
+    padding-inline: 4px;
+    timeline-scope: --lg-slider;
+    animation: lg-slider-value linear both;
+    animation-timeline: --lg-slider;
+    animation-range: contain;
+  }
+
+  .lg-slider:dir(ltr)::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--lg-accent) calc(19px + var(--lg-slider-value) * (100% - 38px)),
+      var(--lg-switch-off) 0
+    );
+  }
+
+  .lg-slider:dir(ltr)::-webkit-slider-thumb {
+    margin-top: -9px;
+    border-image: none;
+    view-timeline: --lg-slider inline;
+    view-timeline-inset: 4px;
+  }
+
+  .lg-slider:dir(ltr):enabled:active::-webkit-slider-thumb {
+    scale: 1.2 1.4;
+  }
+}
+
+.lg-slider::-moz-range-track,
+.lg-slider::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lg-switch-off);
+}
+
+.lg-slider::-moz-range-progress {
+  background: var(--lg-accent);
+}
+
+.lg-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 38px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  transition: scale 0.2s ease-out, background-color 0.2s, box-shadow 0.2s;
+}
+
+/* The same drop of glass as in the switch. One rule for each browser: the name of the other makes a rule invalid. */
+.lg-slider:enabled:active::-webkit-slider-thumb {
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 0 0 0.67px var(--lg-bubble-edge),
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    var(--lg-bubble-shadow);
+}
+
+.lg-slider:enabled:active::-moz-range-thumb {
+  scale: 1.2 1.4;
+  background: rgba(255, 255, 255, 0.4);
+  box-shadow:
+    inset 0 0 0 0.67px var(--lg-bubble-edge),
+    inset 0 2px 2px rgba(255, 255, 255, 0.5),
+    var(--lg-bubble-shadow);
+}
+
+.lg-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: 2px;
+}
+
+.lg-slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: 2px;
 }
 
 /* ============================================================================
@@ -647,11 +811,6 @@
   width: var(--lg-icon-size);
   height: var(--lg-icon-size);
   display: block;
-}
-
-:is(.lg-tab, .lg-seg-tab):is(:disabled, [aria-disabled="true"]) {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .lg-lens {
@@ -849,8 +1008,19 @@
 }
 
 .lg-seg-tab:hover,
-.lg-seg-tab:is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current="page"]) {
+.lg-seg-tab:is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current="page"], :has(:checked)) {
   color: var(--lg-ink);
+}
+
+/* A label with a native radio button: the button covers it all, unseen. */
+.lg-seg-tab > input {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  outline: none; /* the segment takes it */
+  cursor: inherit;
 }
 
 .lg-seg-tab:active {
@@ -880,13 +1050,127 @@
   display: none;
 }
 
-.lg-segmented:where(:not([data-lg-placed])) .lg-seg-tab:where([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+.lg-segmented:where(:not([data-lg-placed])) .lg-seg-tab:where([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"]), :has(:checked)) {
   background: var(--lg-seg-active);
   box-shadow: var(--lg-seg-active-shadow);
 }
 
+/* No item is active, or the one that is cannot be seen: the lens has no place. */
+[data-lg-none]:not([data-lg-dragging]) :is(.lg-lens, .lg-seg-lens) {
+  opacity: 0;
+}
+
+/* ============================================================================
+   Menu: a native popover next to the button that opens it
+   ============================================================================ */
+.lg-menu {
+  --lg-radius: 24px;
+  position: fixed;
+  inset: auto 0 env(safe-area-inset-bottom, 0px); /* where the browser cannot follow the button: at the bottom */
+  z-index: 40; /* a browser without `overlay` takes it from the top layer while it still fades out */
+  width: max-content;
+  min-width: 190px;
+  max-width: min(320px, calc(100vw - 32px));
+  max-height: calc(50dvh - 40px); /* so that it fits above the button, or below */
+  margin: 8px auto;
+  padding: 6px;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-color: var(--lg-tint-menu);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  backdrop-filter: var(--lg-refraction,) blur(22px) saturate(1.55);
+  box-shadow: var(--lg-rim-light-sm), var(--lg-edge), 0 14px 40px rgba(0, 0, 0, 0.2);
+  opacity: 0;
+  scale: 0.94;
+  transition: opacity 0.18s, scale 0.25s cubic-bezier(0.32, 0.72, 0, 1), overlay 0.18s allow-discrete, display 0.18s allow-discrete;
+}
+
+@supports (position-area: block-end) {
+  .lg-menu {
+    inset: auto;
+    margin: 8px 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  }
+}
+
+/* An animation: with @starting-style, this menu opened in Safari 27.2 without any. */
+.lg-menu:popover-open {
+  opacity: 1;
+  scale: 1;
+  animation: lg-menu-in 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes lg-menu-in {
+  from {
+    opacity: 0;
+    scale: 0.94;
+  }
+}
+
+.lg-menu:not(:popover-open) {
+  pointer-events: none; /* on its way out */
+}
+
+.lg-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: inherit;
+  font: 400 16px/1.25 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lg-menu-item > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.lg-menu-item:where(:not(:disabled, [aria-disabled="true"])):is(:hover, :active, :focus-visible) {
+  background: var(--lg-lens-bg);
+}
+
+.lg-menu-item:focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: -2px;
+}
+
+/* A choice, with room for its mark when it is not the chosen one. */
+.lg-menu-item[aria-checked]::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  width: 7px;
+  height: 13px;
+  margin: -3px 3px 0;
+  rotate: 45deg;
+}
+
+.lg-menu-item[aria-checked="true"]::before {
+  border: solid;
+  border-width: 0 2px 2px 0;
+}
+
+.lg-menu > hr {
+  margin: 6px 14px;
+  border: 0;
+  border-top: 1px solid var(--lg-card-border);
+}
+
 /* The display values above would otherwise win over the hidden attribute. */
-:is(.lg-btn, .lg-pill, .lg-input, .lg-tabbar, .lg-tab, .lg-segmented, .lg-seg-tab, .lg-badge)[hidden] {
+:is(.lg-btn, .lg-group, .lg-pill, .lg-input, .lg-tabbar, .lg-tab, .lg-segmented, .lg-seg-tab, .lg-menu-item, .lg-badge)[hidden] {
   display: none;
 }
 
@@ -1018,8 +1302,14 @@
   .lg-switch {
     box-shadow: 0 0 0 1px var(--lg-ink);
   }
+  .lg-slider::-webkit-slider-thumb {
+    box-shadow: 0 0 0 1px var(--lg-ink);
+  }
+  .lg-slider::-moz-range-thumb {
+    box-shadow: 0 0 0 1px var(--lg-ink);
+  }
   .lg-seg-lens,
-  .lg-segmented:where(:not([data-lg-placed])) .lg-seg-tab:where([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+  .lg-segmented:where(:not([data-lg-placed])) .lg-seg-tab:where([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"]), :has(:checked)) {
     box-shadow: inset 0 0 0 1.5px var(--lg-ink);
   }
 }
@@ -1041,7 +1331,7 @@
     border: 2px solid Highlight;
     box-sizing: border-box;
   }
-  .lg-segmented:where(:not([data-lg-placed])) .lg-seg-tab:where([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"])) {
+  .lg-segmented:where(:not([data-lg-placed])) .lg-seg-tab:where([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"], [aria-current]:not([aria-current="false"]), :has(:checked)) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -1068,6 +1358,22 @@
   .lg-switch:checked::before {
     background: HighlightText;
   }
+  .lg-slider {
+    forced-color-adjust: none;
+    --lg-accent: Highlight;
+    --lg-switch-off: ButtonText;
+  }
+  .lg-slider::-webkit-slider-thumb {
+    background: ButtonText;
+  }
+  .lg-slider::-moz-range-thumb {
+    background: ButtonText;
+  }
+  .lg-menu-item:where(:not(:disabled, [aria-disabled="true"])):is(:hover, :active, :focus-visible) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1081,6 +1387,17 @@
   }
   .lg-switch:enabled:active::before {
     scale: none;
+  }
+  .lg-slider:dir(ltr):enabled:active::-webkit-slider-thumb {
+    scale: none;
+  }
+  .lg-slider:enabled:active::-moz-range-thumb {
+    scale: none;
+  }
+  .lg-menu,
+  .lg-menu:popover-open {
+    scale: none;
+    animation: none;
   }
   [data-lg-dragging] .lg-seg-lens {
     transform: translateX(var(--lg-seg-x, 0px));
