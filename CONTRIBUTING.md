@@ -45,4 +45,16 @@ In Firefox:
 BROWSER=firefox FIREFOX_PATH=/path/to/firefox npm test
 ```
 
+## Record the demo
+
+The animation in the README and the picture that links show are recorded from `index.html`. After a change that they should show:
+
+```bash
+npm run record
+```
+
+It needs `img2webp`, which comes with the WebP tools: `brew install webp` on a Mac, or the `webp` package on Linux.
+
+## Send it
+
 A bug fix comes with a test in `tests/browser.test.mjs` that fails without it, and a line in `CHANGELOG.md`.

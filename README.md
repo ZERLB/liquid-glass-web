@@ -6,7 +6,10 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
-![A finger scrolls a gallery of paintings: the tab bar shrinks to one round button with the search field beside it, and comes back when the page goes up. Then the finger slides the glass lens to another tab, and slides the theme to dark and back](./demo/demo.webp)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="./demo/preview.jpg">
+  <img src="./demo/demo.webp" alt="A finger opens a glass menu over Hokusai’s great wave and picks an order for the paintings. As the page scrolls, the tab bar shrinks to one round button with the search field beside it, and comes back when the page goes up. Then the finger slides the glass lens to another tab, moves a slider and slides the theme to dark">
+</picture>
 
 ## Install
 

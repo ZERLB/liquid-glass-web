@@ -60,7 +60,8 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "test:types": "tsc --noEmit"
+    "test:types": "tsc --noEmit",
+    "record": "node scripts/record-demo.mjs"
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
