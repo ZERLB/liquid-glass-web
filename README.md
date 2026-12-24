@@ -284,7 +284,7 @@ Left and Right follow the reading direction. The styles also respond to reduced 
 ```
 
 - **Theme:** follows the system. `data-lg-theme="light"` or `"dark"` fixes it, and so does `setTheme('light' | 'dark' | 'system')`. If your page only has a light design, set `light`, or the controls will turn dark on a dark system.
-- **Material:** clear glass by default, which suits icons and calm backgrounds. Over photos or with small labels, use `tinted`, on `<html>` or on one element. `setVariant('clear' | 'tinted')` changes the whole page.
+- **Material:** clear glass by default, which suits icons and calm backgrounds. Over photos or with small labels, use `tinted`, on `<html>` or on one element. Over the light part of a photo, in dark, the labels of the tab bar have a contrast of 2.7:1 with clear glass and more than 4.5:1 with `tinted`, measured with [ojo](https://github.com/ZERLB/ojo). `setVariant('clear' | 'tinted')` changes the whole page.
 
 Variables you set in your own `:root` win in light and in dark:
 
@@ -379,7 +379,7 @@ Barra de pestañas con una lente de vidrio que viaja de una a otra, menú, desli
 - **Globos de aviso:** `<span class="lg-badge">3</span>` después del icono y su nombre. Vacío es un punto.
 - **Interruptor:** una casilla normal con la clase `lg-switch` y `role="switch"`, sin JavaScript.
 - **Orillas que doblan la luz:** en Chrome y Edge, con `refract(elemento)`. En los demás navegadores el vidrio queda liso.
-- **Vidrio claro o esmerilado:** el claro deja ver el fondo. Sobre fotos o con letras chicas conviene `data-lg-variant="tinted"`.
+- **Vidrio claro o esmerilado:** el claro deja ver el fondo. Sobre fotos o con letras chicas conviene `data-lg-variant="tinted"`. En oscuro, sobre la parte clara de una foto, las letras de la barra tienen un contraste de 2.7 con el claro y de más de 4.5 con el esmerilado, medido con [ojo](https://github.com/ZERLB/ojo).
 - **Tema:** sigue al del sistema. Si tu página sólo tiene diseño claro, pon `data-lg-theme="light"`.
 - **Accesible:** funciona con teclado y lector de pantalla, de derecha a izquierda, y respeta los ajustes de movimiento, transparencia y contraste.
 
