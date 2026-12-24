@@ -1132,6 +1132,8 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
     const finger = await middle('.lg-tab:nth-of-type(3)'); // before the bar swells
     await slide(page, [0, 2], { release: false });
     await settle(page);
+    for (const x of [finger - 5, finger]) await page.mouse.move(x, 80); // a finger is never still, and the bar has swollen
+    await settle(page);
     const lens = await middle('.lg-lens');
     assert.ok(Math.abs(lens - finger) < 2, `the lens is at ${lens} and the finger at ${finger}`);
     await page.mouse.up();
@@ -1140,7 +1142,8 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
   });
 
   it('native radio buttons can be dragged to, and tell once', async () => {
-    const page = await open(radios('s'), { setup: `${startTrack} get('form').addEventListener('change', (e) => seen.push(e.target.value));` });
+    const setup = `${startTrack} get('form').addEventListener('change', (e) => seen.push(e.target.value));`;
+    const page = await open(radios('s'), { setup, css: 'form { margin-top: 100px }' }); // room for the finger to drift
     await slide(page, [0, 1, 2], { selector: '.lg-seg-tab' });
     assert.deepEqual(await page.evaluate(() => [new FormData(get('form')).get('size'), seen]), ['l', [2, 'l']]);
     await page.close();
