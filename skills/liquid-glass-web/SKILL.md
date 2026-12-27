@@ -10,13 +10,13 @@ description: Build web interfaces with the look of iOS 26 Liquid Glass using liq
 ## Load it
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.css">
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
 </script>
 ```
 
-With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.5.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
+With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.5.1`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
 
 ## Rules
 

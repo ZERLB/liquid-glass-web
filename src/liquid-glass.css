@@ -22,7 +22,8 @@
   --lg-filter: blur(0.7px) brightness(0.9875);
   --lg-tint: rgba(255, 255, 255, 0.25);
   --lg-tint-pill: rgba(255, 255, 255, 0.28);
-  --lg-tint-input: rgba(255, 255, 255, 0.58);
+  --lg-tint-input: rgba(255, 255, 255, 0.74);
+  --lg-halo: rgba(255, 255, 255, 0.85); /* behind the small labels, so a picture does not eat them */
   --lg-tint-card: rgba(255, 255, 255, 0.78);
   --lg-tint-menu: rgba(255, 255, 255, 0.74);
   --lg-tint-sheet: rgba(250, 250, 252, 0.82);
@@ -140,6 +141,7 @@
     --lg-tint: rgba(255, 255, 255, 0.103);
     --lg-tint-pill: rgba(255, 255, 255, 0.115);
     --lg-tint-input: rgba(28, 28, 32, 0.68);
+    --lg-halo: rgba(0, 0, 0, 0.9);
     --lg-tint-card: rgba(255, 255, 255, 0.055);
     --lg-tint-menu: rgba(38, 38, 42, 0.74);
     --lg-tint-sheet: rgba(30, 30, 33, 0.82);
@@ -218,6 +220,7 @@
   --lg-tint: rgba(255, 255, 255, 0.103);
   --lg-tint-pill: rgba(255, 255, 255, 0.115);
   --lg-tint-input: rgba(28, 28, 32, 0.68);
+  --lg-halo: rgba(0, 0, 0, 0.9);
   --lg-tint-card: rgba(255, 255, 255, 0.055);
   --lg-tint-menu: rgba(38, 38, 42, 0.74);
   --lg-tint-sheet: rgba(30, 30, 33, 0.82);
@@ -961,6 +964,7 @@
 }
 
 .lg-tab > span {
+  text-shadow: 0 0 2px var(--lg-halo), 0 0 4px var(--lg-halo), 0 0 8px var(--lg-halo);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;

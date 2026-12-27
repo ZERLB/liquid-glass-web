@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.1 (2026-12-27)
+
+### Fixed
+
+- Over a picture, the small labels of the tab bar were hard to read. They now have a soft halo (`--lg-halo`), white in light and black in dark.
+- In light, the input is a little less see-through, so its placeholder can be read over a picture.
+
 ## 1.5.0 (2026-12-26)
 
 ### Added
