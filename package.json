@@ -1,7 +1,7 @@
 {
   "name": "liquid-glass-web",
-  "version": "1.4.0",
-  "description": "Tab bar with a glass lens that travels, slides under a finger and makes room for the page, menu, slider, segmented control, switch, badges and translucent surfaces for the web, inspired by iOS 26 Liquid Glass. Plain CSS and JavaScript, no dependencies.",
+  "version": "1.5.0",
+  "description": "Tab bar with a glass lens that travels, slides under a finger and makes room for the page, sheets, alerts, menus, slider, segmented control, switch, stepper, search, badges and translucent surfaces for the web, inspired by iOS 26 Liquid Glass. Plain CSS and JavaScript, no dependencies.",
   "keywords": [
     "liquid-glass",
     "ios-26",
@@ -11,8 +11,12 @@
     "css",
     "tab-bar",
     "segmented-control",
+    "bottom-sheet",
+    "dialog",
     "menu",
+    "context-menu",
     "slider",
+    "stepper",
     "switch",
     "web-animations",
     "accessibility",
@@ -55,6 +59,8 @@
   "files": [
     "dist",
     "src",
+    "skills",
+    "llms.txt",
     "CHANGELOG.md"
   ],
   "scripts": {

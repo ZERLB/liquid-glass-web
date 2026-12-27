@@ -14,7 +14,7 @@ import puppeteer from 'puppeteer-core';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRAME = 40; // milliseconds
 const QUALITY = 62;
-const PASSING = 36; // the quality of what scrolls past, which is blurred anyway
+const PASSING = 36; // the quality of what goes past, which nobody sees in detail
 
 const run = promisify(execFile);
 await run('img2webp', ['-version']).catch(() => {
@@ -118,10 +118,11 @@ const scenes = [[]]; // each one a list of frames
 /** One frame, once the page has nothing left to draw. */
 async function shoot(ms = FRAME, quality = QUALITY) {
   let last;
-  let now = await page.screenshot({ optimizeForSpeed: true });
+  const picture = { optimizeForSpeed: true };
+  let now = await page.screenshot(picture);
   for (let tries = 0; tries < 8 && !(last && Buffer.compare(last, now) === 0); tries += 1) {
     last = now;
-    now = await page.screenshot({ optimizeForSpeed: true });
+    now = await page.screenshot(picture);
   }
   const file = path.join(frames, `${scenes.length}-${scenes.at(-1).length}.png`);
   fs.writeFileSync(file, now);
@@ -143,11 +144,11 @@ async function play(ms, step, quality) {
 }
 
 /** Until everything has arrived. */
-async function settle() {
+async function settle(quality) {
   let moving;
   do {
     moving = await page.evaluate((time) => film.advance(time), FRAME);
-    await shoot();
+    await shoot(FRAME, moving ? quality : QUALITY);
   } while (moving);
 }
 
@@ -158,13 +159,23 @@ const place = (selector, along = 0.5) =>
     return [box.left + box.width * share, box.top + box.height / 2];
   }, along);
 
-async function tap(selector) {
+async function tap(selector, quality) {
   const where = await place(selector);
   await point(...where);
   await page.mouse.move(...where);
   await page.mouse.down();
   await play(120);
   await page.mouse.up();
+  await point();
+  await page.mouse.move(0, 0);
+  await settle(quality);
+}
+
+/** A finger that stays. */
+async function hold(where) {
+  await point(...where);
+  await play(480);
+  await page.mouse.click(...where, { button: 'right' });
   await point();
   await page.mouse.move(0, 0);
   await settle();
@@ -215,14 +226,30 @@ cut();
 await shoot(500);
 await scroll((await showing(1)) + 60, 520);
 await settle();
-rest(500);
+rest(400);
+
+// Hold a painting, and see its sheet.
+await hold([250, 230]);
+cut();
+await shoot(500);
+await tap('#painting .lg-menu-item', PASSING);
+cut();
+await shoot(1100);
+await tap('#about-painting .lg-sheet-bar button', PASSING);
+cut();
+await shoot(300);
 await scroll(-60, 200);
 await settle();
 rest(200);
 
 // Then the lens, the slider and the dark theme.
 await drag(await place('#tab-gallery'), await place('#tab-controls'), 640);
-rest(300);
+rest(200);
+await scroll(190, 320);
+await settle();
+await scroll(-50, 160);
+await settle();
+rest(200);
 await drag(await place('#opacity', 0.72), await place('#opacity', 0.2), 520);
 rest(300);
 await drag(await place('#theme button:nth-of-type(1)'), await place('#theme button:nth-of-type(3)'), 480);

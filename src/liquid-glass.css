@@ -25,6 +25,7 @@
   --lg-tint-input: rgba(255, 255, 255, 0.58);
   --lg-tint-card: rgba(255, 255, 255, 0.78);
   --lg-tint-menu: rgba(255, 255, 255, 0.74);
+  --lg-tint-sheet: rgba(250, 250, 252, 0.82);
 
   /* Multi-layer specular inset rim highlights (light mode) */
   --lg-rim-light:
@@ -90,6 +91,10 @@
   --lg-switch-on: #248a3d;
   --lg-switch-off: #8e8e93;
 
+  /* The main action, under white text, and what cannot be undone */
+  --lg-prominent: #0064d4;
+  --lg-danger: #c80013;
+
   /* Component geometry */
   --lg-btn-size: 44px;
   --lg-tabbar-height: 62px;
@@ -101,6 +106,8 @@
   --lg-lens-extra: 7.7px;
   --lg-icon-size: 24px;
   --lg-input-height: 44px;
+  --lg-sheet-margin: 8px;
+  --lg-sheet-top: max(env(safe-area-inset-top, 0px), 12px);
   --lg-fade-top-height: 112px;
   --lg-fade-bottom-height: 28px;
   --lg-fade-bottom-opacity: 0.48;
@@ -135,6 +142,7 @@
     --lg-tint-input: rgba(28, 28, 32, 0.68);
     --lg-tint-card: rgba(255, 255, 255, 0.055);
     --lg-tint-menu: rgba(38, 38, 42, 0.74);
+    --lg-tint-sheet: rgba(30, 30, 33, 0.82);
     --lg-rim-light:
       inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
       inset 0 1px 0 rgba(255, 255, 255, 0.0764),
@@ -195,6 +203,7 @@
       0 2px 10px rgba(0, 0, 0, 0.35);
     --lg-switch-on: #2aa148;
     --lg-switch-off: #636366;
+    --lg-danger: #ff7a70;
   }
 }
 
@@ -211,6 +220,7 @@
   --lg-tint-input: rgba(28, 28, 32, 0.68);
   --lg-tint-card: rgba(255, 255, 255, 0.055);
   --lg-tint-menu: rgba(38, 38, 42, 0.74);
+  --lg-tint-sheet: rgba(30, 30, 33, 0.82);
   --lg-rim-light:
     inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
     inset 0 1px 0 rgba(255, 255, 255, 0.0764),
@@ -271,6 +281,7 @@
     0 2px 10px rgba(0, 0, 0, 0.35);
   --lg-switch-on: #2aa148;
   --lg-switch-off: #636366;
+  --lg-danger: #ff7a70;
 }
 
 /* A forced theme also sets the browser's own controls and scrollbars.
@@ -360,6 +371,7 @@
   display: inline-grid;
   place-items: center;
   border: 0;
+  border-radius: var(--lg-radius, 999px);
   padding: 0;
   font: 500 15px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
   text-decoration: none;
@@ -374,7 +386,8 @@
 }
 
 :is(.lg-btn, .lg-tab, .lg-seg-tab, .lg-switch):focus-visible,
-.lg-seg-tab:has(:focus-visible) {
+.lg-seg-tab:has(:focus-visible),
+.lg-segmented[data-lg-keys] > .lg-seg-tab:has(:focus) {
   outline: 2px solid var(--lg-accent);
   outline-offset: 2px;
 }
@@ -410,6 +423,21 @@
   white-space: nowrap;
   background-color: var(--lg-tint-pill);
   box-shadow: var(--lg-rim-light-sm), var(--lg-edge), var(--lg-shadow);
+}
+
+.lg-danger,
+.lg-menu-item.lg-danger {
+  color: var(--lg-danger);
+}
+
+/* The main action: one for each view. */
+.lg-btn-prominent {
+  background-color: var(--lg-prominent);
+  color: #fff;
+}
+
+.lg-btn-prominent.lg-danger {
+  background-color: var(--lg-badge);
 }
 
 /* Several buttons in one piece of glass. */
@@ -732,6 +760,138 @@
 }
 
 /* ============================================================================
+   Expanding search: a round button that opens into a field. It opens and closes with no script.
+   ============================================================================ */
+.lg-search {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--lg-btn-size);
+}
+
+.lg-search > .lg-input {
+  flex: 0 1 var(--lg-btn-size);
+  min-width: var(--lg-btn-size);
+  height: var(--lg-btn-size);
+  min-height: 0;
+  padding-inline: calc(var(--lg-btn-size) / 2 - 11px) 0;
+  cursor: pointer;
+  transition: flex-grow 0.4s cubic-bezier(0.32, 0.72, 0, 1), padding 0.4s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.2s;
+}
+
+.lg-search > .lg-input > svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* Closed, the field lies unseen over the whole button, so a tap anywhere on it is a tap on the field. */
+.lg-search input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: inherit;
+  transition: opacity 0.2s 0.1s;
+}
+
+.lg-search > .lg-btn {
+  flex: none;
+  margin-inline-start: calc(-1 * var(--lg-btn-size));
+  opacity: 0;
+  scale: 0.4;
+  visibility: hidden;
+  transition: margin 0.4s cubic-bezier(0.32, 0.72, 0, 1), scale 0.4s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s, visibility 0.4s;
+}
+
+/* Open while it has the focus or a text. The button that closes it counts too, or the keyboard would lose its place. */
+.lg-search:has(input:focus, input:not(:placeholder-shown), .lg-btn:focus-visible) {
+  > .lg-input {
+    flex-grow: 1;
+    padding-inline: 12px 14px;
+    cursor: text;
+  }
+
+  input {
+    position: static;
+    opacity: 1;
+  }
+
+  > .lg-btn {
+    margin-inline-start: 8px;
+    opacity: 1;
+    scale: 1;
+    visibility: visible;
+  }
+}
+
+/* It has its own button for that. */
+.lg-search ::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* ============================================================================
+   Stepper: a native number input between its two buttons
+   ============================================================================ */
+.lg-stepper {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 44px;
+  border: 0.5px solid var(--lg-card-border);
+  border-radius: 999px;
+  background: var(--lg-seg-track);
+  color: var(--lg-ink);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lg-stepper > .lg-btn {
+  flex: none;
+  height: 100%;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  touch-action: manipulation; /* two quick presses are two steps, not a zoom */
+  -webkit-touch-callout: none;
+}
+
+.lg-stepper > .lg-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lg-stepper > input {
+  -webkit-appearance: none;
+  appearance: textfield;
+  box-sizing: border-box;
+  width: 4ch;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  outline-offset: -4px;
+  background: none;
+  color: inherit;
+  font: 500 16px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.lg-stepper > input:focus-visible {
+  outline: 2px solid var(--lg-accent);
+}
+
+.lg-stepper > input::-webkit-inner-spin-button {
+  display: none;
+}
+
+.lg-stepper:has(input:disabled) > input {
+  opacity: 0.4;
+}
+
+/* ============================================================================
    Glass Cards (high performance: no per-card backdrop blur by default)
    ============================================================================ */
 .lg-card {
@@ -945,6 +1105,73 @@
 
 [data-lg-under] svg {
   scale: 1.3;
+}
+
+/* What goes with the bar, such as a search field or a player. It lies on top of the bar and, when that one gives way,
+   next to the tab that is left. */
+.lg-accessory {
+  --lg-accessory-down: calc(var(--lg-tabbar-height) + 10px - var(--lg-tabbar-min-size) / 2 + 50%); /* the middle of both, however tall it is */
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(max(var(--lg-tabbar-margin), calc(env(safe-area-inset-bottom, 0px) - 8px)) + var(--lg-tabbar-height) + 10px);
+  z-index: 29;
+  box-sizing: border-box;
+  width: min(calc(100% - 2 * var(--lg-tabbar-margin)), var(--lg-tabbar-max-width));
+  margin-inline: auto;
+}
+
+:where(:root:has(.lg-tabbar[data-lg-minimized])) .lg-accessory {
+  width: calc(min(100% - 2 * var(--lg-tabbar-margin), var(--lg-tabbar-max-width)) - var(--lg-tabbar-min-size) - 10px);
+  translate: calc((var(--lg-tabbar-min-size) + 10px) / 2) var(--lg-accessory-down);
+}
+
+:where(:root:has(.lg-tabbar[data-lg-minimized])) .lg-accessory:dir(rtl) {
+  translate: calc((var(--lg-tabbar-min-size) + 10px) / -2) var(--lg-accessory-down);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lg-accessory {
+    transition: width 0.4s cubic-bezier(0.32, 0.72, 0, 1), translate 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+}
+
+/* ============================================================================
+   Large title: it goes away with the page, and then the small one appears in the bar
+   ============================================================================ */
+.lg-large-title {
+  margin: 0;
+  color: var(--lg-ink);
+  font: 700 34px/1.2 -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* A browser that cannot follow the page keeps the small title in sight. */
+@supports (animation-timeline: view()) and (timeline-scope: --lg-large-title) {
+  :where(:root) {
+    timeline-scope: --lg-large-title;
+  }
+
+  .lg-large-title {
+    view-timeline: --lg-large-title block;
+    view-timeline-inset: 48px auto; /* under the bar it is already out of sight */
+  }
+
+  .lg-title {
+    animation: lg-title-in linear both;
+    animation-timeline: --lg-large-title;
+    animation-range: exit 30% exit 100%;
+  }
+}
+
+@keyframes lg-title-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+  1% {
+    visibility: visible;
+  }
 }
 
 /* ============================================================================
@@ -1163,14 +1390,300 @@
   border-width: 0 2px 2px 0;
 }
 
+/* The question of a confirmation, or the name of a section. */
+.lg-menu-note {
+  margin: 0;
+  max-width: 260px;
+  padding: 10px 14px 8px;
+  color: var(--lg-ink-muted);
+  font: 400 14px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+.lg-menu-note > strong {
+  display: block;
+  color: var(--lg-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* What opens a menu when it is held: a phone would select its text or offer to save its picture. */
+[data-lg-context] {
+  -webkit-touch-callout: none;
+}
+
+@media (pointer: coarse) {
+  [data-lg-context] {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 .lg-menu > hr {
   margin: 6px 14px;
   border: 0;
   border-top: 1px solid var(--lg-card-border);
 }
 
+/* ============================================================================
+   Sheet and alert: native dialogs
+   ============================================================================ */
+.lg-sheet,
+.lg-alert {
+  position: fixed;
+  z-index: 40; /* the same as the menu: it leaves the top layer before it is out of sight */
+  max-width: none;
+  padding: 0;
+  border: 0;
+  overscroll-behavior: contain;
+  background-color: var(--lg-tint-sheet);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  backdrop-filter: var(--lg-refraction,) blur(22px) saturate(1.55);
+  box-shadow: var(--lg-rim-light-sm), var(--lg-edge), 0 14px 40px rgba(0, 0, 0, 0.2);
+  font: 400 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+/* With `overflow`, the page behind stays still while people scroll over it. */
+:is(.lg-sheet, .lg-alert)::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  transition: opacity 0.3s, overlay 0.3s allow-discrete, display 0.3s allow-discrete;
+}
+
+:is(.lg-sheet, .lg-alert)[open]::backdrop {
+  opacity: 1;
+  animation: lg-fade-in 0.3s;
+}
+
+:is(.lg-sheet, .lg-alert):not([open]) {
+  pointer-events: none; /* on its way out */
+}
+
+@keyframes lg-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.lg-sheet {
+  --lg-radius: 38px;
+  flex-direction: column; /* also while it leaves */
+  inset: auto 0 0;
+  width: auto;
+  height: var(--lg-sheet-height, auto);
+  max-height: calc(100dvh - var(--lg-sheet-top));
+  margin: 0 var(--lg-sheet-margin) var(--lg-sheet-margin);
+  translate: 0 calc(100% + 2 * var(--lg-sheet-margin));
+  transition:
+    translate 0.4s cubic-bezier(0.32, 0.72, 0, 1), height 0.4s cubic-bezier(0.32, 0.72, 0, 1), margin 0.4s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.4s, background-color 0.3s, opacity 0.3s, overlay 0.4s allow-discrete, display 0.4s allow-discrete;
+}
+
+.lg-sheet[open] {
+  display: flex;
+  translate: none;
+  animation: lg-sheet-in 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes lg-sheet-in {
+  from {
+    translate: 0 calc(100% + 2 * var(--lg-sheet-margin));
+  }
+}
+
+@media not (min-width: 640px) {
+  /* As tall as it gets, it is part of the edges of the screen and lets nothing through. */
+  .lg-sheet[data-lg-large] {
+    margin: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+    background-color: var(--lg-solid);
+  }
+
+  .lg-sheet[data-lg-large]:not([data-lg-pulling]) {
+    height: calc(100dvh - var(--lg-sheet-top));
+  }
+}
+
+.lg-sheet[data-lg-pulling] {
+  transition: none;
+}
+
+/* The place to pull it from. Without the script it would do nothing, so it is not there. */
+.lg-grabber {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  width: 72px;
+  height: 24px;
+  margin-inline: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lg-grabber::before {
+  content: "";
+  position: absolute;
+  inset: 5px 18px auto;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--lg-switch-off);
+}
+
+/* The edge of the sheet would cut a ring around the whole button. */
+.lg-grabber:focus-visible {
+  outline: none;
+}
+
+.lg-grabber:focus-visible::before {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: 2px;
+}
+
+.lg-sheet:not([data-lg-ready]) > .lg-grabber {
+  display: none;
+}
+
+.lg-sheet-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 18px 18px 8px 24px;
+}
+
+.lg-sheet[data-lg-ready] > :is(.lg-grabber, .lg-sheet-bar) {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lg-sheet[data-lg-pulling] > :is(.lg-grabber, .lg-sheet-bar) {
+  cursor: grabbing;
+}
+
+.lg-sheet-bar > :is(h1, h2, h3),
+.lg-alert > :is(h1, h2, h3) {
+  margin: 0;
+  font: 600 18px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+}
+
+.lg-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 24px max(24px, env(safe-area-inset-bottom, 0px));
+}
+
+/* Where there is room, it is a card in the middle, as tall as its content. initSheet() knows this width too. */
+@media (min-width: 640px) {
+  .lg-sheet {
+    --lg-radius: 32px;
+    inset: 0;
+    width: min(calc(100% - 48px), 560px);
+    height: fit-content;
+    max-height: min(calc(100dvh - 48px), 760px);
+    margin: auto;
+    translate: 0 40px;
+    opacity: 0;
+  }
+
+  .lg-sheet[open] {
+    opacity: 1;
+    animation-name: lg-card-in;
+  }
+
+  .lg-sheet > .lg-grabber {
+    display: none;
+  }
+
+  .lg-sheet[data-lg-ready] > .lg-sheet-bar {
+    touch-action: auto;
+  }
+}
+
+@keyframes lg-card-in {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+
+.lg-alert {
+  --lg-radius: 34px;
+  inset: 0;
+  box-sizing: border-box;
+  width: min(calc(100% - 48px), 320px);
+  height: fit-content;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 24px 16px 16px;
+  overflow: auto;
+  opacity: 0;
+  scale: 1.06;
+  transition: opacity 0.2s, scale 0.3s cubic-bezier(0.32, 0.72, 0, 1), overlay 0.2s allow-discrete, display 0.2s allow-discrete;
+}
+
+.lg-alert[open] {
+  opacity: 1;
+  scale: 1;
+  animation: lg-alert-in 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes lg-alert-in {
+  from {
+    opacity: 0;
+    scale: 1.12;
+  }
+}
+
+.lg-alert > :not(.lg-alert-actions) {
+  margin-inline: 8px;
+}
+
+.lg-alert > p {
+  margin-block: 6px 0;
+  color: var(--lg-ink-muted);
+}
+
+/* Side by side when their names fit, and one below the other when they do not. */
+.lg-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.lg-alert-actions > .lg-btn {
+  flex: 1 1 auto;
+  min-width: calc(50% - 4px);
+  height: auto;
+  min-height: 48px;
+  padding-block: 8px;
+  justify-content: center;
+  border-radius: 999px;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.lg-alert-actions > .lg-btn:not(.lg-btn-prominent) {
+  background-color: var(--lg-lens-bg);
+}
+
+.lg-alert-actions > .lg-btn:not(.lg-danger, .lg-btn-prominent) {
+  color: inherit;
+}
+
 /* The display values above would otherwise win over the hidden attribute. */
-:is(.lg-btn, .lg-group, .lg-pill, .lg-input, .lg-tabbar, .lg-tab, .lg-segmented, .lg-seg-tab, .lg-menu-item, .lg-badge)[hidden] {
+:is(.lg-btn, .lg-group, .lg-pill, .lg-input, .lg-search, .lg-stepper, .lg-tabbar, .lg-tab, .lg-accessory, .lg-segmented, .lg-seg-tab, .lg-menu-item, .lg-badge, .lg-grabber)[hidden] {
   display: none;
 }
 
@@ -1266,6 +1779,12 @@
   .lg-card-blur {
     background-color: var(--lg-solid);
   }
+  .lg-btn-prominent {
+    background-color: var(--lg-prominent);
+  }
+  .lg-btn-prominent.lg-danger {
+    background-color: var(--lg-badge);
+  }
   .lg-fade-top::before,
   .lg-fade-bottom::before,
   .lg-fade-bottom > span {
@@ -1279,6 +1798,12 @@
     background-color: var(--lg-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  .lg-btn-prominent {
+    background-color: var(--lg-prominent);
+  }
+  .lg-btn-prominent.lg-danger {
+    background-color: var(--lg-badge);
   }
   .lg-fade-top::before,
   .lg-fade-bottom::before,
@@ -1294,6 +1819,15 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--lg-ink) 50%, transparent);
+  }
+  .lg-btn-prominent {
+    background-color: var(--lg-prominent);
+  }
+  .lg-btn-prominent.lg-danger {
+    background-color: var(--lg-badge);
+  }
+  .lg-stepper {
+    border: 1px solid var(--lg-ink);
   }
   .lg-lens-fill,
   .lg-tabbar .lg-tab::before {
@@ -1342,6 +1876,10 @@
   .lg-badge {
     background: Highlight;
     color: HighlightText;
+  }
+  .lg-grabber::before {
+    background: CanvasText;
+    forced-color-adjust: none;
   }
   .lg-switch {
     border: 1px solid ButtonText;
@@ -1399,6 +1937,24 @@
     scale: none;
     animation: none;
   }
+  .lg-sheet,
+  .lg-alert {
+    translate: none;
+    scale: none;
+    opacity: 0;
+    transition-property: opacity, overlay, display;
+    transition-duration: 0.2s;
+  }
+  .lg-sheet[open],
+  .lg-alert[open] {
+    opacity: 1;
+    scale: none;
+    animation: lg-fade-in 0.2s;
+  }
+  .lg-search > .lg-input,
+  .lg-search > .lg-btn {
+    transition: none;
+  }
   [data-lg-dragging] .lg-seg-lens {
     transform: translateX(var(--lg-seg-x, 0px));
   }
@@ -1419,6 +1975,7 @@
 /* On paper a fixed element repeats on every sheet, on top of the text. */
 @media print {
   .lg-tabbar:not(.lg-tabbar-inline),
+  .lg-accessory,
   .lg-fade-top,
   .lg-fade-bottom {
     display: none;

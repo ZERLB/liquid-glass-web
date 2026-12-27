@@ -24,6 +24,19 @@ test('dist holds the same files as src', () => {
   }
 });
 
+test('llms.txt is the skill without its header, and the docs only name what exists', () => {
+  assert.ok(read('skills/liquid-glass-web/SKILL.md').endsWith(`\n---\n\n${read('llms.txt')}`), 'run npm run build');
+  const { version } = JSON.parse(read('package.json'));
+  const types = read('src/liquid-glass.d.mts');
+  for (const file of ['README.md', 'llms.txt', 'index.html']) {
+    const text = read(file);
+    for (const [, name] of text.matchAll(/(?<![\w-])\.?(lg-[a-z-]+)(?![\w*…-])/g)) assert.ok(css.includes(`.${name}`), `${file}: .${name}`);
+    for (const [, name] of text.matchAll(/(--lg-[a-z-]+)/g)) assert.ok(css.includes(name) || text.includes(`${name}:`), `${file}: ${name}`);
+    for (const [, name] of text.matchAll(/\b(init[A-Z]\w+)\(/g)) assert.ok(types.includes(`function ${name}(`), `${file}: ${name}()`);
+    for (const [, named] of text.matchAll(/liquid-glass-web(?:@|#v)(\d+\.\d+\.\d+)/g)) assert.equal(named, version, `${file}: its version`);
+  }
+});
+
 test('system dark and forced dark share every token', () => {
   assert.equal(
     declarations(':where(:root:not([data-lg-theme="light"])) {'),
@@ -45,10 +58,12 @@ test('badges and switches stand out from the page, and the white on them stands 
   };
   const light = colors(':where(:root) {');
   for (const theme of [light, { ...light, ...colors(':where(:root[data-lg-theme="dark"]) {') }]) {
-    for (const [name, onTop] of [['--lg-badge', 4.5], ['--lg-switch-on', 3], ['--lg-switch-off', 3]]) {
+    for (const [name, onTop] of [['--lg-badge', 4.5], ['--lg-prominent', 4.5], ['--lg-switch-on', 3], ['--lg-switch-off', 3]]) {
       assert.ok(contrast(theme[name], theme['--lg-bg']) >= 3, `${name} ${theme[name]} on ${theme['--lg-bg']}`);
       assert.ok(contrast(theme[name], '#ffffff') >= onTop, `white on ${name} ${theme[name]}`);
     }
+    const danger = contrast(theme['--lg-danger'], theme['--lg-bg']);
+    assert.ok(danger >= 4.5, `--lg-danger is text: ${danger.toFixed(2)} on ${theme['--lg-bg']}`);
   }
 });
 

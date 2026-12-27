@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.5.0 (2026-12-26)
+
+### Added
+
+- `.lg-sheet`: a sheet on a native dialog that stops at half the screen and at all of it. `initSheet()` lets a finger, or the button at its top, make it taller, shorter or send it away. From 640 px wide it is a card in the middle.
+- `.lg-alert`: a question that stops everything else, with no script.
+- `.lg-menu-note` and `.lg-danger`: with them a menu is a confirmation next to its button, with no script. `.lg-danger` also works in buttons.
+- `initMenu()` opens the menu where something is held, with `context`: a right click, the menu key or a finger that stays. `onSelect` is told which element it was.
+- `.lg-stepper`: a number input between two buttons, which repeat while they are held. `initStepper()` starts them.
+- `.lg-search`: a round button that opens into a field. `initSearch()` adds Escape and a function for its text.
+- `.lg-accessory`: something that floats above the tab bar and comes down beside it when it shrinks, with no script.
+- `.lg-large-title` and `.lg-title`: a title that goes away with the page, and the small one that takes its place in the bar, with no script.
+- `.lg-btn-prominent`: the main action of a page.
+- `llms.txt` and a skill for AI assistants, with the HTML of every piece.
+- The tests also run in WebKit, the engine of Safari, with `BROWSER=webkit`.
+
+### Fixed
+
+- In Safari, a segmented control with native radio buttons shows the focus again when an arrow key moves it.
+
+### Thanks
+
+- The list of components of [adaptive_native_kit](https://pub.dev/packages/adaptive_native_kit), for Flutter, helped to choose the ones above. No code comes from it.
+
 ## 1.4.0 (2026-12-24)
 
 ### Added

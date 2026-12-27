@@ -1,6 +1,6 @@
 /**
  * Liquid Glass Web: tab bar with a travelling lens that makes room for the page, segmented control,
- * menu, and edges that bend the light.
+ * menu, sheet, stepper, search, and edges that bend the light.
  * No dependencies. Motion runs on the Web Animations API.
  */
 
@@ -12,6 +12,11 @@ const DEFAULT_DURATION = 400;
 const DRAG_START = 6; // pixels a press travels sideways before it drags the lens
 const MINIMIZE_AFTER = 32; // pixels scrolled down before the bar gives way
 const OPEN_AFTER = 16; // pixels scrolled up before it comes back
+const HOLD = 500; // milliseconds that a finger stays on something to open its menu, or on a button to repeat it
+const REPEAT = 100; // milliseconds from one step to the next while a button is held
+const SHEET_IS_CARD = '(min-width: 640px)'; // the same width as in the stylesheet
+const FLICK = 250; // milliseconds that a sheet would go on after the finger lets go
+const DETENTS = { medium: 0.5, large: 1 }; // shares of the screen
 const GESTURES = ['wheel', 'touchmove', 'pointerdown', 'keydown']; // what tells a person from a page that scrolls itself
 
 const runningAnimations = new WeakMap();
@@ -789,8 +794,14 @@ export function initSegmented(track, optionsOrCallback) {
           follow: (clientX, segment) => placeSegmentLens(track, segment),
           settle: () => setSegmentedIndex(track, currentIndex(track)),
         });
+  // Safari does not show the focus of the radio button that an arrow key moves to.
+  const onKeys = (event) => track.toggleAttribute('data-lg-keys', event.type === 'keydown');
+  const presses = ['keydown', 'pointerdown'];
+  presses.forEach((type) => track.addEventListener(type, onKeys));
 
   return register(track, { setIndex: select, refresh }, () => {
+    presses.forEach((type) => track.removeEventListener(type, onKeys));
+    track.removeAttribute('data-lg-keys');
     unbind();
     unbindDrag?.();
   });
@@ -800,9 +811,92 @@ export function initSegmented(track, optionsOrCallback) {
    Menu: a native popover, with the roles and the keys of a menu
    ============================================================================ */
 
-export function initMenu(menu, onSelect) {
+/**
+ * Open the menu with a right click, the menu key or a finger that stays, at that point. `opening` is told which of
+ * the elements it is for. Phones with Android send `contextmenu` for the finger too; an iPhone sends nothing.
+ */
+function bindContext(menu, elements, opening) {
+  const point = document.createElement('span'); // the menu follows it, as it would follow a button
+  Object.assign(point.style, { position: 'fixed', width: 0, height: 0, pointerEvents: 'none' });
+  const tree = menu.getRootNode();
+  let press = null;
+  let held = false;
+
+  const show = (element, x, y) => {
+    if (!point.isConnected) (tree instanceof ShadowRoot ? tree : document.body).append(point);
+    Object.assign(point.style, { left: `${x}px`, top: `${y}px` });
+    menu.hidePopover(); // it may be open for another element
+    opening(element);
+    menu.showPopover({ source: point });
+    // The browser closes a popover when a press that began outside ends outside. From here on this one ends inside.
+    if (press) menu.setPointerCapture(press.id);
+  };
+
+  const release = () => {
+    clearTimeout(press?.timer);
+    press = null;
+  };
+
+  const onDown = (event) => {
+    held = false;
+    release();
+    if (!event.isPrimary) return;
+    const { currentTarget: element, clientX: x, clientY: y } = event;
+    press = { id: event.pointerId, x, y };
+    if (event.pointerType === 'mouse') return;
+    press.timer = setTimeout(() => {
+      held = true;
+      show(element, x, y);
+    }, HOLD);
+  };
+  const onMove = (event) => {
+    if (event.pointerId === press?.id && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) release();
+  };
+  const onContext = (event) => {
+    event.preventDefault();
+    if (held) return; // the finger that stays was already told apart
+    held = event.pointerType === 'touch';
+    clearTimeout(press?.timer);
+    const element = event.currentTarget;
+    const box = element.getBoundingClientRect();
+    // The menu key may come with no place.
+    const byKey = !press && !event.clientX && !event.clientY;
+    show(element, byKey ? box.left + 16 : event.clientX, byKey ? box.top + 16 : event.clientY);
+  };
+  // A finger that stayed on a link or a button does not press it when it leaves. A key does: its click has no detail.
+  const onClick = (event) => {
+    const isEnd = held && event.detail > 0;
+    held = false;
+    if (!isEnd) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const own = [['pointerdown', onDown], ['contextmenu', onContext]];
+  const page = [['pointermove', onMove], ['pointerup', release], ['pointercancel', release]];
+  elements.forEach((element) => {
+    element.setAttribute('data-lg-context', '');
+    own.forEach(([type, listener]) => element.addEventListener(type, listener));
+    element.addEventListener('click', onClick, true);
+  });
+  page.forEach(([type, listener]) => window.addEventListener(type, listener, true));
+
+  return () => {
+    release();
+    point.remove();
+    elements.forEach((element) => {
+      element.removeAttribute('data-lg-context');
+      own.forEach(([type, listener]) => element.removeEventListener(type, listener));
+      element.removeEventListener('click', onClick, true);
+    });
+    page.forEach(([type, listener]) => window.removeEventListener(type, listener, true));
+  };
+}
+
+export function initMenu(menu, optionsOrCallback) {
   if (!menu) return { destroy: () => {} };
   controllers.get(menu)?.destroy();
+  const { onSelect, context } = typeof optionsOrCallback === 'function' ? { onSelect: optionsOrCallback } : optionsOrCallback || {};
 
   const tree = menu.getRootNode(); // the document, or the web component that the menu is in
   const id = CSS.escape(menu.id);
@@ -810,6 +904,8 @@ export function initMenu(menu, onSelect) {
   const named = menu.matches('[aria-label], [aria-labelledby]');
   let opener = null;
   let fromEnd = false;
+  let element = null; // the one of `context` that the menu is open for, or null when a button opened it
+  let asked = null; // the same, just before it opens
 
   /** Say what each part is, unless the page already does. Items and buttons may come and go with the app. */
   const prepare = () => {
@@ -828,15 +924,22 @@ export function initMenu(menu, onSelect) {
     fromEnd = false;
   };
 
+  const unbindContext =
+    context && bindContext(menu, context instanceof Element ? [context] : Array.from(context), (el) => (asked = el));
+
   const onBeforeToggle = ({ newState, source }) => {
     if (newState === 'open') {
       prepare();
+      element = asked;
+      asked = null;
       // The button that was pressed, as a menu can have many. Safari does not focus a button that is clicked.
-      opener = source ?? tree.activeElement?.closest(buttons) ?? tree.querySelector(buttons);
-      if (!named && opener) menu.ariaLabelledByElements = [opener];
-    } else if (menu.contains(tree.activeElement)) {
-      opener?.focus({ preventScroll: true });
+      opener = element ? tree.activeElement : (source ?? tree.activeElement?.closest(buttons) ?? tree.querySelector(buttons));
+      if (!named && (element ?? opener)) menu.ariaLabelledByElements = [element ?? opener];
+      element?.setAttribute('data-lg-held', '');
+      return;
     }
+    element?.removeAttribute('data-lg-held');
+    if (menu.contains(tree.activeElement)) opener?.focus({ preventScroll: true });
   };
 
   const onToggle = ({ newState }) => newState === 'open' && focusFirst();
@@ -897,7 +1000,7 @@ export function initMenu(menu, onSelect) {
       item.setAttribute('aria-checked', String(item.getAttribute('aria-checked') !== 'true'));
     }
     menu.hidePopover();
-    onSelect?.(itemsOf(menu, MENU_ITEM).indexOf(item), item);
+    onSelect?.(itemsOf(menu, MENU_ITEM).indexOf(item), item, element);
   };
 
   const listeners = [
@@ -913,8 +1016,287 @@ export function initMenu(menu, onSelect) {
 
   return register(menu, {}, () => {
     listeners.forEach(([target, type, listener]) => target.removeEventListener(type, listener));
+    unbindContext?.();
     if (!named) menu.removeAttribute('aria-labelledby');
   });
+}
+
+/* ============================================================================
+   Sheet: a native dialog that a finger can make taller, shorter or send away
+   ============================================================================ */
+
+export function initSheet(sheet, optionsOrCallback) {
+  if (!sheet) return { setDetent: () => 0, destroy: () => {} };
+  controllers.get(sheet)?.destroy();
+  const { detents = ['medium', 'large'], onChange } = optionsFrom(optionsOrCallback);
+  const shares = detents.map((detent) => DETENTS[detent] ?? Number(detent)).sort((a, b) => a - b);
+  const grabber = sheet.querySelector('.lg-grabber');
+  const isCard = window.matchMedia(SHEET_IS_CARD);
+  let at = 0;
+  let pull = null;
+  let justPulled = false;
+
+  /** What it measures at each stop. With no stops, it is as tall as its content and can only be sent away. */
+  const heights = () => {
+    const room = parseFloat(getComputedStyle(sheet).maxHeight) || window.innerHeight;
+    return shares.length ? shares.map((share) => Math.min(share * window.innerHeight, room)) : [pull.from];
+  };
+
+  const rest = (index) => {
+    at = Math.max(0, Math.min(shares.length - 1, index));
+    const share = shares[at];
+    sheet.removeAttribute('data-lg-pulling');
+    sheet.style.translate = '';
+    if (share < 1) sheet.style.setProperty('--lg-sheet-height', `${share * 100}dvh`);
+    else sheet.style.removeProperty('--lg-sheet-height');
+    sheet.toggleAttribute('data-lg-large', share >= 1);
+    grabber?.setAttribute('aria-expanded', String(at === shares.length - 1));
+    return at;
+  };
+  const select = (index) => {
+    const before = at;
+    if (rest(index) !== before) onChange?.(at);
+    return at;
+  };
+
+  /** Ask first, as Escape does: the page may keep it open while there is something to save. */
+  const close = () => {
+    if (typeof sheet.requestClose === 'function') sheet.requestClose();
+    else sheet.close();
+  };
+
+  /** Safari and Firefox take a dialog away at once when it closes. There it first goes on to the edge of the screen. */
+  const goOut = async () => {
+    const timing = { duration: 250, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
+    const moves = [
+      sheet.animate({ translate: `0 ${window.innerHeight - sheet.offsetTop}px` }, timing),
+      sheet.animate({ opacity: 0 }, { ...timing, pseudoElement: '::backdrop' }),
+    ];
+    const isOut = await moves[0].finished.then(() => true, () => false); // or a finger catches it on its way
+    if (isOut) close();
+    return () => moves.forEach((move) => move.cancel());
+  };
+
+  const leave = async (stay) => {
+    ['data-lg-pulling', 'data-lg-large'].forEach((name) => sheet.removeAttribute(name)); // it leaves as tall as it is
+    if (CSS.supports('overlay', 'auto') || prefersReducedMotion()) close();
+    else (await goOut())();
+    if (pull) return;
+    if (sheet.open) stay(); // the page did not let it go
+    else sheet.style.translate = ''; // it goes on from the finger to the edge of the screen
+  };
+
+  const onDown = (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const part = target?.closest('.lg-grabber, .lg-sheet-bar');
+    const control = target?.closest('a[href], button, input, select, textarea, label');
+    if (!part || (control && control !== grabber) || !event.isPrimary || event.button !== 0 || isCard.matches) return;
+    // Its speed counts from here: a browser may tell a quick flick in a single movement.
+    pull = { id: event.pointerId, part, y: event.clientY, moving: false, speed: 0, last: event.clientY, time: event.timeStamp };
+  };
+
+  const onMove = (event) => {
+    if (event.pointerId !== pull?.id) return;
+    if (!pull.moving) {
+      if (!event.buttons) pull = null; // a mouse that was let go outside
+      if (!pull || Math.abs(event.clientY - pull.y) < DRAG_START) return;
+      // From wherever it is, which may be on its way to another height.
+      Object.assign(pull, { moving: true, y: event.clientY, from: sheet.offsetHeight });
+      pull.heights = heights();
+      pull.part.setPointerCapture(pull.id);
+      sheet.setAttribute('data-lg-pulling', '');
+      sheet.getAnimations().forEach((animation) => animation.cancel());
+    }
+    const elapsed = event.timeStamp - pull.time;
+    if (elapsed > 0) {
+      pull.speed = 0.4 * pull.speed + (0.6 * (event.clientY - pull.last)) / elapsed;
+      Object.assign(pull, { last: event.clientY, time: event.timeStamp });
+    }
+    pull.wanted = pull.from - (event.clientY - pull.y);
+    const [least, most] = [pull.heights[0], pull.heights.at(-1)];
+    sheet.style.setProperty('--lg-sheet-height', `${Math.max(least, Math.min(most, pull.wanted)).toFixed(1)}px`);
+    sheet.style.translate = `0 ${Math.max(0, least - pull.wanted).toFixed(1)}px`;
+  };
+
+  const onUp = (event) => {
+    if (event.pointerId !== pull?.id) return;
+    const { moving, wanted, speed, time, heights: stops } = pull;
+    pull = null;
+    if (!moving) return;
+    justPulled = true;
+    setTimeout(() => (justPulled = false));
+    // Where it would stop on its own: a quick flick goes further than the finger did.
+    const aim = wanted - (event.timeStamp - time < 80 ? speed * FLICK : 0);
+    const distance = (stop) => Math.abs(stop - aim);
+    const stay = () => select(stops.reduce((best, stop, i) => (distance(stop) < distance(stops[best]) ? i : best), 0));
+    if (event.type === 'pointerup' && aim < stops[0] / 2) leave(stay);
+    else stay();
+  };
+
+  const onClick = (event) => {
+    if (!grabber?.contains(event.target)) return;
+    if (!justPulled) select((at + 1) % shares.length);
+    justPulled = false;
+  };
+
+  const onKeydown = (event) => {
+    const step = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+    if (!step || event.target !== grabber || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    select(at + step);
+  };
+
+  // It opens at its first height, whatever it was when it was closed.
+  const onBeforeToggle = (event) => event.target === sheet && event.newState === 'open' && rest(0);
+
+  // Browsers without closedby="any" do not close it from outside.
+  let pressedOutside = false;
+  const isOutside = ({ target, clientX: x, clientY: y }) => {
+    const box = sheet.getBoundingClientRect();
+    return target === sheet && (x < box.left || x > box.right || y < box.top || y > box.bottom);
+  };
+  const onDownOutside = (event) => (pressedOutside = isOutside(event));
+  const onUpOutside = (event) => pressedOutside && isOutside(event) && close();
+  const helps = sheet.getAttribute('closedby') === 'any' && !('closedBy' in HTMLDialogElement.prototype);
+
+  const listeners = [
+    ['pointerdown', onDown],
+    ['pointermove', onMove],
+    ['pointerup', onUp],
+    ['pointercancel', onUp],
+    ['dragstart', (event) => pull && event.preventDefault()], // Safari may take the title along, and the finger with it
+    ['click', onClick],
+    ['keydown', onKeydown],
+    ['beforetoggle', onBeforeToggle],
+    ...(helps ? [['pointerdown', onDownOutside], ['pointerup', onUpOutside]] : []),
+  ];
+  listeners.forEach(([type, listener]) => sheet.addEventListener(type, listener));
+  if (grabber) grabber.hidden = shares.length < 2;
+  sheet.setAttribute('data-lg-ready', '');
+  rest(0);
+
+  return register(sheet, { setDetent: (index) => select(clampIndex(index, shares.length)) }, () => {
+    listeners.forEach(([type, listener]) => sheet.removeEventListener(type, listener));
+    ['data-lg-ready', 'data-lg-large', 'data-lg-pulling'].forEach((name) => sheet.removeAttribute(name));
+    sheet.style.removeProperty('--lg-sheet-height');
+    sheet.style.translate = '';
+  });
+}
+
+/* ============================================================================
+   Stepper: the buttons of a native number input
+   ============================================================================ */
+
+export function initStepper(stepper) {
+  const input = stepper?.querySelector('input');
+  const buttons = Array.from(stepper?.querySelectorAll('button') ?? []);
+  if (!input || buttons.length < 2) return { refresh: () => {}, destroy: () => {} };
+  controllers.get(stepper)?.destroy();
+  let timer = null;
+  let repeated = false;
+
+  const tell = (type) => input.dispatchEvent(new Event(type, { bubbles: true }));
+
+  /** At an end, its button is off. It is not `disabled`, which would take the focus and the press away. */
+  const refresh = () => {
+    const value = input.valueAsNumber;
+    const ends = [input.min !== '' && value <= Number(input.min), input.max !== '' && value >= Number(input.max)];
+    [buttons[0], buttons.at(-1)].forEach((button, i) => {
+      const off = String(input.matches(':disabled') || input.readOnly || ends[i]);
+      if (button.getAttribute('aria-disabled') !== off) button.setAttribute('aria-disabled', off);
+    });
+  };
+
+  const step = (button) => {
+    if (button.matches(OFF)) return false;
+    const before = input.value;
+    if (button === buttons[0]) input.stepDown();
+    else input.stepUp();
+    if (input.value === before) return false;
+    tell('input');
+    return true;
+  };
+
+  const stop = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
+  const buttonOf = (event) => buttons.find((button) => button.contains(event.target));
+
+  const onDown = (event) => {
+    const button = buttonOf(event);
+    repeated = false;
+    stop();
+    if (!button || event.button !== 0 || !event.isPrimary) return;
+    const again = () => {
+      if (!step(button)) return;
+      repeated = true;
+      timer = setTimeout(again, REPEAT);
+    };
+    timer = setTimeout(again, HOLD);
+  };
+  const onEnd = () => {
+    if (repeated && timer !== null) tell('change'); // once, when it is over, as the browser does with its own arrows
+    stop();
+  };
+  const onClick = (event) => {
+    const button = buttonOf(event);
+    const isEnd = repeated && event.detail > 0; // of a press that already did its work; a key has no detail
+    repeated = false;
+    if (button && !isEnd && step(button)) tell('change');
+  };
+  const onReset = (event) => event.target === input.form && setTimeout(refresh);
+
+  const listeners = [
+    [stepper, 'pointerdown', onDown],
+    [stepper, 'pointerleave', onEnd],
+    [stepper, 'click', onClick],
+    [stepper, 'contextmenu', (event) => buttonOf(event) && event.preventDefault()], // a finger that stays, in Android
+    [input, 'input', refresh],
+    [window, 'pointerup', onEnd],
+    [window, 'pointercancel', onEnd],
+    [window, 'reset', onReset],
+  ];
+  listeners.forEach(([target, type, listener]) => target.addEventListener(type, listener));
+  // The arrow keys already change a number input, so for the keyboard its buttons would be two stops too many.
+  buttons.forEach((button) => (button.tabIndex = -1));
+  const limits = new MutationObserver(refresh);
+  limits.observe(input, { attributes: true, attributeFilter: ['min', 'max', 'disabled', 'readonly'] });
+  refresh();
+
+  return register(stepper, { refresh }, () => {
+    stop();
+    limits.disconnect();
+    listeners.forEach(([target, type, listener]) => target.removeEventListener(type, listener));
+    buttons.forEach((button) => button.removeAttribute('tabindex'));
+  });
+}
+
+/* ============================================================================
+   Expanding search: what the stylesheet cannot do, which is to leave the field
+   ============================================================================ */
+
+export function initSearch(form, optionsOrCallback) {
+  const input = form?.querySelector('input');
+  if (!input) return { destroy: () => {} };
+  controllers.get(form)?.destroy();
+  const { onChange } = optionsFrom(optionsOrCallback);
+
+  const onInput = () => onChange?.(input.value);
+  // A phone leaves the focus in the field when a button is pressed, and with it the keyboard on the screen.
+  const onReset = () => {
+    input.blur();
+    setTimeout(onInput); // the form empties its fields right after this event
+  };
+  const onKeydown = (event) => {
+    if (event.key !== 'Escape' || event.isComposing) return;
+    event.preventDefault(); // only the search closes, not the dialog that it may be in
+    form.reset();
+  };
+
+  const listeners = [[input, 'input', onInput], [form, 'reset', onReset], [form, 'keydown', onKeydown]];
+  listeners.forEach(([target, type, listener]) => target.addEventListener(type, listener));
+  return register(form, {}, () => listeners.forEach(([target, type, listener]) => target.removeEventListener(type, listener)));
 }
 
 /* ============================================================================
@@ -1071,6 +1453,9 @@ export const LiquidGlass = {
   initSegmented,
   setSegmentedIndex,
   initMenu,
+  initSheet,
+  initStepper,
+  initSearch,
   canRefract,
   refract,
   setTheme,

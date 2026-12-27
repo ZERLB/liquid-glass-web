@@ -33,4 +33,8 @@ ${source}
 })(typeof window !== 'undefined' ? window : globalThis);
 `
 );
-console.log('Built dist/');
+
+// The skill for assistants, without its header, for the ones that read llms.txt.
+const skill = fs.readFileSync(path.join(root, 'skills/liquid-glass-web/SKILL.md'), 'utf8');
+fs.writeFileSync(path.join(root, 'llms.txt'), skill.replace(/^---\n[\s\S]*?\n---\n+/, ''));
+console.log('Built dist/ and llms.txt');

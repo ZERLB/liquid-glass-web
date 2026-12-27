@@ -4,8 +4,11 @@ export type GlassVariant = 'clear' | 'tinted';
 /** Called after the active item changes, with its index and element: -1 and null when none is active. */
 export type ChangeHandler = (index: number, item: HTMLElement | null) => void;
 
-/** Called when an item of a menu is chosen, once the menu is closed, with its index and element. */
-export type SelectHandler = (index: number, item: HTMLElement) => void;
+/**
+ * Called when an item of a menu is chosen, once the menu is closed, with its index and element. `context` is the
+ * element that was held or right-clicked, or null when a button opened the menu.
+ */
+export type SelectHandler = (index: number, item: HTMLElement, context: HTMLElement | null) => void;
 
 export interface TabBarOptions {
   /**
@@ -61,7 +64,53 @@ export interface SegmentedController {
   destroy(): void;
 }
 
+export interface MenuOptions {
+  onSelect?: SelectHandler;
+  /**
+   * What also opens the menu, at that point, with a right click, the menu key or a finger that stays on it. While the
+   * menu is open for one of them, it carries `data-lg-held`.
+   */
+  context?: HTMLElement | Iterable<HTMLElement> | ArrayLike<HTMLElement>;
+}
+
 export interface MenuController {
+  /** Remove listeners. */
+  destroy(): void;
+}
+
+/** Half of the screen, all of it, or a share of it, from 0 to 1. */
+export type SheetDetent = 'medium' | 'large' | number;
+
+export interface SheetOptions {
+  /**
+   * The heights where the sheet stops, on a phone. It opens at the lowest one. With none, `[]`, it is as tall as its
+   * content. Default: `['medium', 'large']`.
+   */
+  detents?: SheetDetent[];
+  /** Called after the sheet stops at another height, with its place from the lowest one, 0. */
+  onChange?: (index: number) => void;
+}
+
+export interface SheetController {
+  /** Go to a height, by its place from the lowest one, 0. Returns the place it went to. */
+  setDetent(index: number): number;
+  /** Remove listeners. The dialog still opens and closes. */
+  destroy(): void;
+}
+
+export interface StepperController {
+  /** Turn the buttons on or off again after your code changes the value. Your changes to its limits are followed. */
+  refresh(): void;
+  /** Remove listeners. */
+  destroy(): void;
+}
+
+export interface SearchOptions {
+  /** Called with the text of the field each time it changes, also when the search is closed and it is empty again. */
+  onChange?: (text: string) => void;
+}
+
+export interface SearchController {
   /** Remove listeners. */
   destroy(): void;
 }
@@ -97,7 +146,19 @@ export function initSegmented(track: HTMLElement | null, options?: SegmentedOpti
  * Arrow keys and roles for a `.lg-menu`, which is a native popover: the browser opens it from any button with
  * `popovertarget`, and closes it.
  */
-export function initMenu(menu: HTMLElement | null, onSelect?: SelectHandler): MenuController;
+export function initMenu(menu: HTMLElement | null, options?: MenuOptions | SelectHandler): MenuController;
+
+/** Lets people pull a `.lg-sheet`, which is a native dialog, to make it taller, shorter or send it away. */
+export function initSheet(sheet: HTMLDialogElement | null, options?: SheetOptions | ((index: number) => void)): SheetController;
+
+/**
+ * Starts the two buttons of a `.lg-stepper`: the first one goes down and the last one goes up. The number input tells
+ * its changes with its own `input` and `change` events.
+ */
+export function initStepper(stepper: HTMLElement | null): StepperController;
+
+/** Escape and the reset button of a `.lg-search` leave the field, and its text arrives at one function. */
+export function initSearch(form: HTMLFormElement | null, options?: SearchOptions | ((text: string) => void)): SearchController;
 
 /** True where the browser can bend the light at the edges: Chrome, Edge and others based on Chromium, on https. */
 export function canRefract(): boolean;
@@ -115,6 +176,9 @@ export const LiquidGlass: {
   initSegmented: typeof initSegmented;
   setSegmentedIndex: typeof setSegmentedIndex;
   initMenu: typeof initMenu;
+  initSheet: typeof initSheet;
+  initStepper: typeof initStepper;
+  initSearch: typeof initSearch;
   canRefract: typeof canRefract;
   refract: typeof refract;
   setTheme: typeof setTheme;

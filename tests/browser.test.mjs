@@ -1,161 +1,7 @@
-// Behaviour in a real browser: the installed Chrome, or the one in CHROME_PATH.
-// With BROWSER=firefox it is the Firefox in FIREFOX_PATH.
-import { after, before, describe, it } from 'node:test';
+// Behaviour in a real browser: see page.mjs for which one.
+import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import puppeteer from 'puppeteer-core';
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const types = { '.css': 'text/css', '.mjs': 'text/javascript', '.js': 'text/javascript' };
-const pages = new Map();
-const firefox = process.env.BROWSER === 'firefox';
-const executablePath = process.env[firefox ? 'FIREFOX_PATH' : 'CHROME_PATH'];
-
-const launch = (extraPrefsFirefox) =>
-  puppeteer.launch(
-    firefox
-      ? { browser: 'firefox', executablePath, extraPrefsFirefox }
-      : { ...(executablePath ? { executablePath } : { channel: 'chrome' }), args: ['--no-sandbox'] }
-  );
-
-const browser = await launch().catch((error) => {
-  if (process.env.CI) throw error;
-  console.log(`Browser tests skipped: ${error.message.split('\n')[0]}. Set ${firefox ? 'FIREFOX_PATH' : 'CHROME_PATH'} to run them.`);
-  return null;
-});
-
-const server = http.createServer((request, response) => {
-  const { pathname } = new URL(request.url, 'http://localhost');
-  if (pathname === '/nowhere') return response.writeHead(204).end(); // the browser stays on the page it has
-  if (pages.has(pathname)) return response.setHeader('content-type', 'text/html').end(pages.get(pathname));
-  const file = path.join(root, pathname);
-  if (!file.startsWith(path.join(root, 'dist')) || !fs.existsSync(file)) return response.writeHead(404).end();
-  response.setHeader('content-type', types[path.extname(file)] || 'text/plain').end(fs.readFileSync(file));
-});
-
-/** Chrome fakes a media feature in the page. Firefox has to start with the setting on. */
-const firefoxPrefs = {
-  'prefers-color-scheme: light': { 'layout.css.prefers-color-scheme.content-override': 1 },
-  'prefers-color-scheme: dark': { 'layout.css.prefers-color-scheme.content-override': 0 },
-  'prefers-reduced-motion: reduce': { 'ui.prefersReducedMotion': 1 },
-  'forced-colors: active': { 'browser.display.document_color_use': 2 },
-};
-
-const icon = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
-const button = (attributes = '', label = '') =>
-  `<button class="lg-tab" type="button" role="tab" ${attributes}>${icon}${label && `<span>${label}</span>`}</button>`;
-const bar = (tabs, attributes = 'role="tablist"') => `
-  <nav id="bar" class="lg-glass lg-tabbar" aria-label="Demo" ${attributes}>
-    <span class="lg-lens" aria-hidden="true"><span class="lg-lens-fill"></span><span class="lg-lens-bubble"></span></span>
-    ${tabs.join('')}
-  </nav>`;
-const segmented = (labels, attributes = '') => `
-  <div id="track" class="lg-segmented" role="radiogroup" aria-label="Demo" ${attributes}>
-    <span class="lg-seg-lens" aria-hidden="true"></span>
-    ${labels.map((label) => `<button class="lg-seg-tab" type="button" role="radio">${label}</button>`).join('')}
-  </div>`;
-const radios = (checked) => `
-  <form id="form"><fieldset id="track" class="lg-segmented">
-    <span class="lg-seg-lens" aria-hidden="true"></span>
-    ${['s', 'm', 'l'].map((size) => `<label class="lg-seg-tab"><input type="radio" name="size" value="${size}" ${size === checked ? 'checked' : ''}>Size ${size}</label>`).join('')}
-  </fieldset></form>`;
-const menu = (items) => `
-  <button id="more" class="lg-glass lg-btn" type="button" popovertarget="menu" aria-label="More">${icon}</button>
-  <a id="next" href="#next">Next</a>
-  <div id="menu" class="lg-glass lg-menu" popover>
-    ${items.map(([label, attributes = '']) => `<button class="lg-menu-item" type="button" ${attributes}>${label}</button>`).join('')}
-  </div>`;
-
-/** Open a page with the library loaded as `LG`. `setup` runs in the page with `seen`, a list for onChange. */
-async function open(body, { setup = '', css = '', head = '', html = 'lang="en"', width = 390, media = '' } = {}) {
-  const own = firefox && media ? await launch(firefoxPrefs[media]) : browser;
-  // A window for each page: Chrome slows down the tabs that are behind another one.
-  const page = await own.newPage(firefox ? undefined : { type: 'window' });
-  if (own !== browser) page.once('close', () => own.close());
-  await page.setViewport({ width, height: 800 });
-  if (media) {
-    const [name, value] = media.split(': ');
-    if (!firefox) await page.emulateMediaFeatures([{ name, value }]);
-    assert.ok(await page.evaluate((query) => matchMedia(query).matches, `(${media})`), `${media} is on`);
-  }
-  const url = `/page-${pages.size}`;
-  pages.set(url, `<!doctype html><html ${html}><meta charset="utf-8"><meta name="viewport" content="width=device-width">${head}
-    <link rel="stylesheet" href="/dist/liquid-glass.css"><style nonce="test">${css}</style><body>${body}
-    <script type="module" nonce="test">
-      import * as LG from '/dist/liquid-glass.mjs';
-      const seen = [], get = (id) => document.getElementById(id);
-      Object.assign(window, { LG, seen, get });
-      ${setup}
-      document.documentElement.dataset.ready = '';
-    </script>`);
-  await page.goto(`http://127.0.0.1:${server.address().port}${url}`);
-  await page.waitForSelector('html[data-ready]');
-  return page;
-}
-
-const startBar = `window.control = LG.initTabBar(get('bar'), (i) => seen.push(i));`;
-const startTrack = `window.control = LG.initSegmented(get('track'), (i) => seen.push(i));`;
-const startMenu = `window.control = LG.initMenu(get('menu'), (i, item) => seen.push([i, item.textContent]));`;
-const index = (page, id = 'bar') => page.$eval(`#${id}`, (el) => Number(el.dataset.index));
-const settle = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
-
-/** Scroll the page, or `box`, as someone with a wheel would, and say whether the bar is minimized after that. */
-const scrolledTo = (page, y, box = 'html') =>
-  page.evaluate(async (y, box) => {
-    dispatchEvent(new WheelEvent('wheel'));
-    document.querySelector(box).scrollTop = y;
-    await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
-    return get('bar').hasAttribute('data-lg-minimized');
-  }, y, box);
-
-/** Pixels between the centre of the lens and the centre of the active tab. */
-const lensError = (page) =>
-  page.evaluate(() => {
-    const middle = (el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
-    const active = get('bar').querySelectorAll('.lg-tab')[get('bar').dataset.index];
-    return Math.abs(middle(get('bar').querySelector('.lg-lens')) - middle(active));
-  });
-
-/** Pixels between the lens of the segmented control and the active segment. */
-const segmentError = (page) =>
-  page.evaluate(() => {
-    const [lens, active] = [get('track').querySelector('.lg-seg-lens'), get('track').querySelectorAll('.lg-seg-tab')[get('track').dataset.index]].map((el) => el.getBoundingClientRect());
-    return Math.max(Math.abs(lens.left - active.left), Math.abs(lens.width - active.width));
-  });
-
-/** Wait until the menu is open or closed, and say what has the focus. */
-const menuFocus = async (page, open) => {
-  await page.waitForFunction((open) => get('menu').matches(':popover-open') === open && get('menu').contains(document.activeElement) === open, { timeout: 5000 }, open);
-  return page.evaluate(() => document.activeElement.id || document.activeElement.textContent);
-};
-
-/** Press on the first item of the path and slide over the rest. The pointer drifts off the control, as a finger does. */
-async function slide(page, path, { release = true, selector = '.lg-tab' } = {}) {
-  const middles = await page.$$eval(selector, (items) =>
-    items.map((item) => {
-      const box = item.getBoundingClientRect();
-      return [box.left + box.width / 2, box.top + box.height / 2];
-    })
-  );
-  const [first, ...rest] = path;
-  await page.mouse.move(...middles[first]);
-  await page.mouse.down();
-  for (const i of rest) await page.mouse.move(middles[i][0], middles[i][1] - 60, { steps: 8 });
-  // Firefox delivers the last movement with the next frame.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  if (release) await page.mouse.up();
-}
-
-before(() => new Promise((resolve) => server.listen(0, '127.0.0.1', resolve)));
-after(async () => {
-  await browser?.close();
-  server.close();
-});
-
-const browserName = firefox ? 'Firefox' : 'Chrome';
+import { bar, browser, browserName, button, chromium, firefox, icon, index, lensError, menu, menuFocus, open, radios, scrolledTo, segmentError, segmented, settle, slide, startBar, startMenu, startTrack } from './page.mjs';
 
 describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, () => {
   for (const [name, tabs, html] of [
@@ -878,21 +724,22 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     it(`a menu fits in the window wherever its button is, also without the script (${html})`, async () => {
       const page = await open(menu([['Share'], ['A longer name for an item'], ['Move'], ['Duplicate']]), { html, css: '#more { position: fixed }' });
       for (const corner of ['inset: 10px auto auto 10px', 'inset: 10px 10px auto auto', 'inset: auto 10px 10px auto', 'inset: auto auto 10px 10px']) {
-        const [inside, touching, level] = await page.evaluate(async (corner) => {
-          const still = () => Promise.allSettled(get('menu').getAnimations().map((animation) => animation.finished));
+        await page.evaluate((corner) => {
           get('more').style.cssText = corner;
           get('more').click();
-          await still();
+        }, corner);
+        await settle(page);
+        const [inside, touching, level] = await page.evaluate(() => {
           const [button, menu] = [get('more'), get('menu')].map((el) => el.getBoundingClientRect());
           get('menu').hidePopover();
-          await still();
           const near = (a, b) => Math.abs(a - b) < 1;
           return [
             menu.left >= 0 && menu.top >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight,
             near(menu.top - button.bottom, 8) || near(button.top - menu.bottom, 8),
             near(menu.left, button.left) || near(menu.right, button.right),
           ];
-        }, corner);
+        });
+        await settle(page);
         assert.deepEqual([inside, touching, level], [true, true, true], corner);
       }
       await page.close();
@@ -925,8 +772,8 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
         setup: 'window.control = LG.refract(get("glass"));',
       }
     );
-    assert.equal(await page.evaluate(() => LG.canRefract()), !firefox);
-    if (firefox) {
+    assert.equal(await page.evaluate(() => LG.canRefract()), chromium);
+    if (!chromium) {
       assert.equal(await page.$eval('#glass', (el) => el.style.getPropertyValue('--lg-refraction')), '');
       assert.equal(await page.$('filter'), null);
       return page.close();
@@ -965,7 +812,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
-  it('the bent edges keep up with an element that changes size', { skip: firefox }, async () => {
+  it('the bent edges keep up with an element that changes size', { skip: !chromium }, async () => {
     const page = await open('<div id="glass" class="lg-glass" style="width: 100px; height: 60px"></div>', { setup: 'LG.refract(get("glass"));' });
     await page.waitForFunction(() => get('glass').style.getPropertyValue('--lg-refraction'));
     const look = (style) =>
@@ -1001,7 +848,7 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
         nav.querySelectorAll('.lg-tab')[2].click();
         window.nav = nav;`,
     });
-    if (!firefox) {
+    if (chromium) {
       await page.waitForFunction(() => nav.style.getPropertyValue('--lg-refraction'));
       const id = await page.evaluate(() => nav.style.getPropertyValue('--lg-refraction').match(/#([\w-]+)/)[1]);
       assert.equal(await page.evaluate((id) => nav.getRootNode().getElementById(id)?.localName, id), 'filter', 'the filter is where the glass looks for it');
@@ -1100,11 +947,12 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
       await slide(page, [0, 2], { release: false });
       assert.deepEqual(await page.evaluate(() => seen), [], 'nothing opens while the finger is down');
       await settle(page);
+      // Within 3 px: the bar may still be swelling when the finger stops.
       const held = await page.evaluate(() => {
         const middle = (el) => el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2;
         const lens = get('bar').querySelector('.lg-lens');
         const under = [...get('bar').querySelectorAll('.lg-tab')].findIndex((tab) => tab.matches('[data-lg-under]'));
-        return [under, Math.abs(middle(lens) - middle(get('bar').querySelectorAll('.lg-tab')[2])) < 2, Number(new DOMMatrix(getComputedStyle(lens).transform).d.toFixed(2))];
+        return [under, Math.abs(middle(lens) - middle(get('bar').querySelectorAll('.lg-tab')[2])) < 3, Number(new DOMMatrix(getComputedStyle(lens).transform).d.toFixed(2))];
       });
       assert.deepEqual(held, [2, true, 1.3], 'the lens is a bubble under the finger');
       await page.mouse.up();
@@ -1265,7 +1113,7 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
     await page.close();
   });
 
-  it('with a finger, sideways drags the lens and the page stays still', { skip: firefox }, async () => {
+  it('with a finger, sideways drags the lens and the page stays still', { skip: !chromium }, async () => {
     const page = await open(`${bar([button(), button(), button()])}<div style="width:3000px;height:3000px"></div>`, { setup: startBar });
     const finger = await page.createCDPSession();
     const touch = (type, x, y) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
