@@ -112,8 +112,8 @@ describe(`sheets and alerts in ${browserName}`, { skip: !browser, concurrency: f
       const send = (type, clientY, buttons) => get('title').dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, buttons, clientX: 200, clientY }));
       get('sheet').querySelector('.lg-sheet-bar').setPointerCapture = () => {};
       send('pointerdown', 450, 1);
-      send('pointermove', 600, 1);
-      send('pointermove', 780, 1);
+      send('pointermove', 460, 1);
+      send('pointermove', 780, 1); // so far down that it leaves at any speed: all this may take less than a millisecond
       send('pointerup', 780, 0);
     });
     assert.equal(await isOpen(page), true);
