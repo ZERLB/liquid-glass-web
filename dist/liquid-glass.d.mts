@@ -44,6 +44,22 @@ export interface TabBarController {
   destroy(): void;
 }
 
+export interface HideOptions {
+  /** The element that scrolls, if it is not the page. */
+  scroller?: HTMLElement | null;
+  /** The edge of the screen that the piece leaves through. Default: 'bottom'. */
+  edge?: 'bottom' | 'top';
+  /** Called when the piece is out of sight, and when it starts to come back. */
+  onChange?: (hidden: boolean) => void;
+}
+
+export interface HideController {
+  /** Bring it back now, for example when the page changes its view. */
+  show(): void;
+  /** Leave the piece in its place and remove listeners. */
+  destroy(): void;
+}
+
 export interface SegmentedOptions {
   /**
    * Defaults to the native radio button that is checked, to `data-index`, to the item already marked active in the
@@ -139,6 +155,15 @@ export function moveTabBarTo(
 ): Animation[];
 export function initTabBar(bar: HTMLElement | null, options?: TabBarOptions | ChangeHandler): TabBarController;
 
+/**
+ * Hides one piece, or several together, while people scroll down, and brings them back when they scroll up. For a tab
+ * bar that leaves whole, instead of the `minimize` option of `initTabBar`.
+ */
+export function initHide(
+  target: HTMLElement | Iterable<HTMLElement> | ArrayLike<HTMLElement> | null,
+  options?: HideOptions | ((hidden: boolean) => void)
+): HideController;
+
 export function setSegmentedIndex(track: HTMLElement | null, index: number): number;
 export function initSegmented(track: HTMLElement | null, options?: SegmentedOptions | ChangeHandler): SegmentedController;
 
@@ -173,6 +198,7 @@ export const LiquidGlass: {
   initTabBar: typeof initTabBar;
   moveTabBarTo: typeof moveTabBarTo;
   setTabBarIndex: typeof setTabBarIndex;
+  initHide: typeof initHide;
   initSegmented: typeof initSegmented;
   setSegmentedIndex: typeof setSegmentedIndex;
   initMenu: typeof initMenu;

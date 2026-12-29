@@ -16,17 +16,17 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.5.1
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.6.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -112,6 +112,27 @@ initTabBar(document.getElementById('tabs'), { minimize: true });
 `true` follows the page. If an element of yours scrolls instead, pass that element. It is meant for tabs with an icon, and does nothing in a `.lg-tabbar-inline`. When your page changes the tab itself, for example to mark the section on screen, the bar stays as it is.
 
 While only one tab shows, the bar has the attribute `data-lg-minimized`, for your styles.
+
+### Hide the whole bar
+
+As in the social apps, `initHide` takes the bar away with the finger while people scroll down. It comes back on its own when they scroll up a little, reach the end of the page or get to it with the keyboard. Use it instead of `minimize`.
+
+```js
+import { initHide, initTabBar } from 'liquid-glass-web';
+
+initTabBar(document.getElementById('tabs'));
+const hiding = initHide(document.getElementById('tabs'));
+```
+
+It works with any piece fixed to the top or the bottom of the screen, and with several at once: `initHide([bar, player])`. When your page scrolls itself, the pieces stay.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `edge` | `'bottom'` | Where the piece leaves. `'top'` is for a header |
+| `scroller` | the page | The element that scrolls, if it is not the page |
+| `onChange(hidden)` | none | Runs when the piece is out of sight and when it comes back |
+
+Call `hiding.show()` when your page changes its view, and `hiding.destroy()` to leave the piece in its place. While it is out of sight it has the attribute `data-lg-hidden`. The script moves it with the CSS property `translate`, so place it with any other one. With reduced motion it fades instead of moving.
 
 ### Something above the bar
 
@@ -545,6 +566,7 @@ Barra de pestañas con una lente de vidrio que viaja de una a otra, hojas, alert
 - **Deslizador:** un `<input type="range">` con la clase `lg-slider`. Se rellena solo, sin JavaScript.
 - **En formularios:** el control segmentado funciona con botones de opción normales, como en [In a form](#in-a-form).
 - **Deja lugar a la página:** con `minimize: true`, al bajar sólo queda la pestaña activa y al subir vuelve la barra completa.
+- **Se esconde completa:** con `initHide(barra)` la barra se va con el dedo al bajar y regresa sola al subir un poco, como en las redes sociales. También sirve para un encabezado, con `edge: 'top'`, o para varias piezas a la vez.
 - **Globos de aviso:** `<span class="lg-badge">3</span>` después del icono y su nombre. Vacío es un punto.
 - **Interruptor:** una casilla normal con la clase `lg-switch` y `role="switch"`, sin JavaScript.
 - **Orillas que doblan la luz:** en Chrome y Edge, con `refract(elemento)`. En los demás navegadores el vidrio queda liso.

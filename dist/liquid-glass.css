@@ -79,6 +79,7 @@
 
   /* Tab lens & segmented control tokens */
   --lg-lens-bg: rgba(0, 0, 0, 0.085);
+  --lg-lens-edge: rgba(255, 255, 255, 0.7); /* so the open tab can be told over a picture */
   --lg-bubble-edge: rgba(0, 0, 0, 0.16);
   --lg-bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   --lg-seg-track: rgba(23, 23, 26, 0.07);
@@ -196,6 +197,7 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.08),
       0 12px 28px -18px rgba(0, 0, 0, 0.6);
     --lg-lens-bg: rgba(255, 255, 255, 0.14);
+    --lg-lens-edge: rgba(255, 255, 255, 0.34);
     --lg-bubble-edge: rgba(255, 255, 255, 0.35);
     --lg-bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
     --lg-seg-track: rgba(255, 255, 255, 0.08);
@@ -275,6 +277,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 12px 28px -18px rgba(0, 0, 0, 0.6);
   --lg-lens-bg: rgba(255, 255, 255, 0.14);
+  --lg-lens-edge: rgba(255, 255, 255, 0.34);
   --lg-bubble-edge: rgba(255, 255, 255, 0.35);
   --lg-bubble-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   --lg-seg-track: rgba(255, 255, 255, 0.08);
@@ -999,6 +1002,7 @@
 
 .lg-lens-fill {
   background: var(--lg-lens-bg);
+  box-shadow: inset 0 0 0 1px var(--lg-lens-edge);
 }
 
 /* Until the script places the lens, and in a page without it, the active tab draws the same shape. */
@@ -1013,6 +1017,7 @@
   inset: var(--lg-lens-inset) calc(var(--lg-lens-extra) / -2);
   border-radius: inherit;
   background: var(--lg-lens-bg);
+  box-shadow: inset 0 0 0 1px var(--lg-lens-edge);
 }
 
 .lg-lens-bubble {
@@ -1072,6 +1077,23 @@
 [data-lg-minimized] .lg-lens {
   opacity: 0;
   transition-delay: 0s;
+}
+
+/* With `initHide`, the script moves the piece with the finger, so nothing may smooth its place. Out of sight it can still
+   get the focus, which brings it back. */
+[data-lg-hides][data-lg-hides] {
+  transition-property: opacity;
+  transition-duration: 0.2s;
+}
+
+[data-lg-hidden] {
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-lg-hidden] {
+    opacity: 0;
+  }
 }
 
 /* While a finger drags the lens: the same bubble that travels between tabs. */

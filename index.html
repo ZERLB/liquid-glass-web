@@ -218,10 +218,15 @@
         </div>
       </div>
 
-      <label class="row">
-        Shrink the bar while scrolling down
-        <input id="minimize" class="lg-switch" type="checkbox" role="switch" checked>
-      </label>
+      <div class="row">
+        <span id="label-scrolling">While scrolling down, the bar</span>
+        <div id="scrolling" class="lg-segmented" role="radiogroup" aria-labelledby="label-scrolling">
+          <span class="lg-seg-lens" aria-hidden="true"></span>
+          <button class="lg-seg-tab" type="button" role="radio" aria-checked="true">Shrinks</button>
+          <button class="lg-seg-tab" type="button" role="radio" aria-checked="false">Hides</button>
+          <button class="lg-seg-tab" type="button" role="radio" aria-checked="false">Stays</button>
+        </div>
+      </div>
       <label id="edges-row" class="row" hidden>
         Bend the light at the edges
         <input id="edges" class="lg-switch" type="checkbox" role="switch" checked>
@@ -284,7 +289,7 @@
         <div><dt><code>.lg-switch</code></dt><dd>On or off. A checkbox, with no script.</dd></div>
         <div><dt><code>.lg-slider</code></dt><dd>A value between two ends. A range input, with no script.</dd></div>
         <div><dt><code>.lg-segmented</code></dt><dd>A choice between a few options. Scrolls sideways when it does not fit.</dd></div>
-        <div><dt><code>.lg-tabbar</code></dt><dd>Floating bar with the travelling lens, which also slides under a finger. It can leave only the active tab while you scroll down. Add <code>.lg-tabbar-inline</code> to place it in the page.</dd></div>
+        <div><dt><code>.lg-tabbar</code></dt><dd>Floating bar with the travelling lens, which also slides under a finger. While you scroll down it can leave only the active tab, or hide. Add <code>.lg-tabbar-inline</code> to place it in the page.</dd></div>
         <div><dt><code>.lg-accessory</code></dt><dd>What goes on top of that bar, like the field in the gallery, and next to it when it shrinks.</dd></div>
         <div><dt><code>.lg-large-title</code> <code>.lg-title</code></dt><dd>A title that scrolls away, and the small one that takes its place in the bar. No script.</dd></div>
         <div><dt><code>.lg-card</code></dt><dd>Surface for longer text.</dd></div>
@@ -304,7 +309,7 @@
         </button>
         <span role="status"></span>
       </div>
-<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.css"&gt;
+<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.css"&gt;
 
 &lt;div id="tabs" class="lg-glass lg-tabbar" role="tablist" aria-label="Sections"&gt;
   &lt;span class="lg-lens" aria-hidden="true"&gt;
@@ -316,7 +321,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 
   initTabBar(document.getElementById('tabs'), (index) =&gt; {
     console.log('Tab', index);
@@ -338,7 +343,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 
   initSegmented(document.getElementById('size'), (index) =&gt; {
     console.log('Size', index);
@@ -363,7 +368,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initMenu } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { initMenu } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 
   initMenu(document.getElementById('more'), (index, item) =&gt; {
     console.log(item.textContent);
@@ -379,7 +384,7 @@
         <span role="status"></span>
       </div>
 <pre tabindex="0" role="region" aria-label="Bent edges code"><code id="code-edges">&lt;script type="module"&gt;
-  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 
   // Chrome and Edge. Other browsers keep the plain edge.
   refract(document.getElementById('tabs'));
@@ -405,7 +410,7 @@
 &lt;/dialog&gt;
 
 &lt;script type="module"&gt;
-  import { initSheet } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { initSheet } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 
   initSheet(document.getElementById('filters'));
 &lt;/script&gt;</code></pre>
@@ -515,7 +520,7 @@
   <div class="lg-fade-bottom"><span></span></div>
 
   <script type="module">
-    import { initTabBar, initSegmented, initMenu, initSheet, initStepper, initSearch, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
+    import { initTabBar, initHide, initSegmented, initMenu, initSheet, initStepper, initSearch, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
 
     const $ = (id) => document.getElementById(id);
     const query = new URLSearchParams(location.search); // ?theme=dark&variant=tinted
@@ -536,9 +541,16 @@
 
     const linked = panels.findIndex((panel) => `#${panel.id}` === location.hash);
     if (linked > 0) show(linked);
-    const startTabs = () => initTabBar($('tabs'), { initialIndex: open, onChange: show, minimize: $('minimize').checked });
-    startTabs();
-    $('minimize').addEventListener('change', startTabs);
+    // What the bar does while people scroll down: 0 shrinks, 1 hides with what floats above it, 2 stays
+    let hiding = null;
+    const startTabs = (scrolling) => {
+      hiding?.destroy();
+      initTabBar($('tabs'), { initialIndex: open, onChange: show, minimize: scrolling === 0 });
+      hiding = scrolling === 1 ? initHide([$('tabs'), $('search')]) : null;
+    };
+    const scrolling = initSegmented($('scrolling'), startTabs);
+    if (query.get('scrolling') === 'hides') scrolling.setIndex(1);
+    startTabs(query.get('scrolling') === 'hides' ? 1 : 0);
 
     // Theme and material
     const themes = ['system', 'light', 'dark'];

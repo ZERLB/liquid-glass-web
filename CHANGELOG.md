@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 (2026-12-29)
+
+### Added
+
+- `initHide()`: the tab bar, a header or any other fixed piece leaves with the finger while people scroll down, and comes back on its own when they scroll up. Several pieces can leave together. The bar that only shrinks is still `minimize`.
+
+### Fixed
+
+- Over a picture, clear glass did not show which tab was open. Its lens now has a light edge (`--lg-lens-edge`).
+
 ## 1.5.1 (2026-12-27)
 
 ### Fixed

@@ -2,8 +2,8 @@
 (function (globalScope) {
   'use strict';
   /**
-   * Liquid Glass Web: tab bar with a travelling lens that makes room for the page, segmented control,
-   * menu, sheet, stepper, search, and edges that bend the light.
+   * Liquid Glass Web: tab bar with a travelling lens that makes room for the page, pieces that leave while people
+   * scroll down, segmented control, menu, sheet, stepper, search, and edges that bend the light.
    * No dependencies. Motion runs on the Web Animations API.
    */
 
@@ -15,6 +15,14 @@
   const DRAG_START = 6; // pixels a press travels sideways before it drags the lens
   const MINIMIZE_AFTER = 32; // pixels scrolled down before the bar gives way
   const OPEN_AFTER = 16; // pixels scrolled up before it comes back
+  const HIDE_PACE = 1.5; // pixels that a hiding piece moves for each one that people scroll down
+  const SHOW_AFTER = 90; // pixels scrolled up before it comes back from out of sight
+  const HIDE_ROOM = 160; // a page that scrolls less than the piece needs plus this never hides it
+  const HIDE_REST = 110; // milliseconds without scrolling before a piece that is halfway ends its trip
+  const HIDE_GLIDE = 400; // milliseconds after a gesture in which the page still moves because of it
+  const HIDE_RETURN = { duration: 420, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+  const HIDE_SHADOW = 24; // pixels that a shadow sticks out
+  const SCROLL_KEYS = ['ArrowDown', 'PageDown', 'End', ' '];
   const HOLD = 500; // milliseconds that a finger stays on something to open its menu, or on a button to repeat it
   const REPEAT = 100; // milliseconds from one step to the next while a button is held
   const SHEET_IS_CARD = '(min-width: 640px)'; // the same width as in the stylesheet
@@ -24,6 +32,7 @@
 
   const runningAnimations = new WeakMap();
   const controllers = new WeakMap();
+  const hiders = new WeakMap(); // apart, because a tab bar can have both
 
   /* ============================================================================
      Helpers
@@ -595,6 +604,15 @@
     });
   }
 
+  /** What scrolls: the page, or the element that was given. */
+  function scrollBox(scroller) {
+    const page = document.scrollingElement; // null when the body scrolls inside a page without a doctype
+    const box = scroller instanceof Element ? scroller : (page ?? document.body);
+    const end = () => box.scrollHeight - box.clientHeight;
+    // Phones let the page bounce past both of its ends, which looks like a change of direction.
+    return { box, target: box === page ? window : box, end, topOf: () => Math.max(0, Math.min(box.scrollTop, end())) };
+  }
+
   /* With minimize, the bar carries data-lg-minimizes, and data-lg-minimized while only its active tab shows. */
 
   function isMinimized(bar) {
@@ -607,9 +625,7 @@
 
   /** As on iOS 26: scrolling down leaves only the active tab, and scrolling up or a tap opens the bar again. */
   function bindMinimize(bar, scroller) {
-    const page = document.scrollingElement; // null when the body scrolls inside a page without a doctype
-    const box = scroller instanceof Element ? scroller : (page ?? document.body);
-    const target = box === page ? window : box;
+    const { box, target, topOf } = scrollBox(scroller);
     let last = box.scrollTop;
     let travelled = 0; // in one direction
     // The page scrolls itself when it loads halfway down, and when it goes to where a new tab was, at once or gliding.
@@ -618,8 +634,7 @@
     const onGesture = () => (byItself = false);
 
     const onScroll = () => {
-      // Phones let the page bounce past both of its ends, which looks like a change of direction.
-      const top = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight));
+      const top = topOf();
       const step = top - last;
       last = top;
       if (byItself || step === 0 || isDragging(bar)) return;
@@ -709,6 +724,139 @@
       minimize?.unbind();
       stopAnimations(bar);
     });
+  }
+
+  /* ============================================================================
+     Hide while scrolling down (the piece carries data-lg-hides, and data-lg-hidden while it is out of sight)
+     ============================================================================ */
+
+  /**
+   * As the bars of the social apps: the piece goes away with the finger while people scroll down, stays where the finger
+   * stops, and comes back on its own once they scroll up. Several pieces, such as a bar and its player, leave together.
+   * A page that scrolls itself does not hide them.
+   */
+  function initHide(target, options) {
+    const pieces = target instanceof Element ? [target] : Array.from(target || []);
+    const { scroller, edge = 'bottom', onChange } = optionsFrom(options);
+    if (pieces.length === 0) return { show: () => {}, destroy: () => {} };
+    pieces.forEach((piece) => hiders.get(piece)?.destroy());
+
+    const { box, target: source, end, topOf } = scrollBox(scroller);
+    const side = edge === 'top' ? -1 : 1;
+    const listening = new AbortController();
+    let last = topOf();
+    let shift = 0; // pixels away from its place
+    let distance = 0; // pixels to be out of sight
+    let risen = 0; // pixels scrolled up while it is out of sight
+    let finger = false;
+    let theirs = 0; // until when the page moves because of a person
+    let timer = 0;
+    let trips = [];
+
+    /** Where the pieces are right now, halfway through a trip too. */
+    const place = () => side * (parseFloat(getComputedStyle(pieces[0]).translate?.split(' ')[1]) || 0);
+
+    const measure = () => {
+      const now = place();
+      // What sticks out of a piece, such as a badge or a round button, leaves too.
+      const boxes = pieces.flatMap((piece) => [piece, ...piece.querySelectorAll('*')].map((el) => el.getBoundingClientRect())).filter((rect) => rect.height);
+      const reach = boxes.map((rect) => (side > 0 ? window.innerHeight - rect.top : rect.bottom) + now);
+      distance = boxes.length ? Math.max(0, Math.round(Math.max(...reach) + HIDE_SHADOW)) : 0;
+    };
+
+    const put = (to) => {
+      const before = pieces[0].hasAttribute('data-lg-hidden');
+      const hidden = distance > 0 && to >= distance;
+      trips.forEach((trip) => trip.cancel());
+      trips = [];
+      shift = to;
+      risen = 0;
+      for (const piece of pieces) {
+        // With reduced motion it does not move: the stylesheet fades it.
+        piece.style.translate = to && !prefersReducedMotion() ? `0 ${side * Math.round(to * 10) / 10}px` : '';
+        piece.toggleAttribute('data-lg-hidden', hidden);
+      }
+      if (hidden !== before) onChange?.(hidden);
+    };
+
+    const send = (to) => {
+      const from = place();
+      put(to);
+      if (prefersReducedMotion() || Math.abs(from - to) < 0.5) return;
+      const frames = { translate: [`0 ${side * from}px`, `0 ${side * to}px`] };
+      trips = pieces.map((piece) => animate(piece, frames, HIDE_RETURN)).filter(Boolean);
+      const [first] = trips;
+      if (first) first.onfinish = () => first === trips[0] && (trips = []);
+    };
+
+    const show = () => shift > 0 && send(0);
+    const settle = () => !finger && shift > 0 && shift < distance && send(shift < distance / 2 ? 0 : distance);
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(settle, HIDE_REST);
+    };
+    const byPerson = () => (theirs = performance.now() + HIDE_GLIDE);
+
+    const onScroll = () => {
+      const top = topOf();
+      const step = top - last;
+      last = top;
+      later();
+      const person = finger || performance.now() < theirs;
+      if (person) byPerson(); // the page glides on after the finger lets go
+      if (pieces.some((piece) => isDragging(piece) || piece.matches(':focus-visible') || piece.querySelector(':focus-visible'))) return void show();
+      // At both ends of the page it is in its place.
+      if (top <= 0 || top >= end() - 1) return void show();
+      if (step > 0 && person) {
+        if (shift === 0 && trips.length === 0) measure();
+        if (distance === 0 || end() < distance + HIDE_ROOM) return; // not on screen, or a page that hardly scrolls
+        const from = shift === 0 && trips.length ? place() : shift; // it was on its way back
+        if (from < distance) put(Math.min(distance, from + step * HIDE_PACE));
+        risen = 0;
+      } else if (step < 0 && shift > 0) {
+        if (shift < distance) return put(Math.max(0, shift + step * HIDE_PACE));
+        risen -= step;
+        if (risen >= SHOW_AFTER) show();
+      }
+    };
+
+    const on = (source, type, listener) => source.addEventListener(type, listener, { capture: source === window && type !== 'scroll', passive: true, signal: listening.signal });
+    on(source, 'scroll', onScroll);
+    on(window, 'touchmove', () => (finger = true) && byPerson());
+    for (const type of ['touchend', 'touchcancel']) {
+      on(window, type, (event) => {
+        finger = event.touches.length > 0;
+        later();
+      });
+    }
+    on(window, 'wheel', byPerson);
+    on(window, 'keydown', (event) => SCROLL_KEYS.includes(event.key) && byPerson());
+    // Back in the page after another app: the finger is gone, and the piece is there.
+    on(document, 'visibilitychange', () => {
+      finger = false;
+      show();
+    });
+    for (const piece of pieces) {
+      on(piece, 'focusin', (event) => event.target.matches(':focus-visible') && show());
+      on(piece, 'click', () => (theirs = 0)); // what a tab scrolls is not a person scrolling
+      piece.setAttribute('data-lg-hides', '');
+    }
+
+    const controller = {
+      show: () => void show(),
+      destroy: () => {
+        if (hiders.get(pieces[0]) !== controller) return;
+        listening.abort();
+        clearTimeout(timer);
+        put(0);
+        for (const piece of pieces) {
+          hiders.delete(piece);
+          piece.removeAttribute('data-lg-hides');
+        }
+      },
+    };
+    pieces.forEach((piece) => hiders.set(piece, controller));
+    return controller;
   }
 
   /* ============================================================================
@@ -1453,6 +1601,7 @@
     initTabBar,
     moveTabBarTo,
     setTabBarIndex,
+    initHide,
     initSegmented,
     setSegmentedIndex,
     initMenu,

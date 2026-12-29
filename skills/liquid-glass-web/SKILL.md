@@ -10,13 +10,13 @@ description: Build web interfaces with the look of iOS 26 Liquid Glass using liq
 ## Load it
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.css">
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.5.1/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
 </script>
 ```
 
-With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.5.1`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
+With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.6.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
 
 ## Rules
 
@@ -41,6 +41,8 @@ With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-w
 ```
 
 `initTabBar(bar, { onChange(index, item), minimize: true, drag: true })`. With `minimize` only the active tab stays while people scroll down. It returns `moveTo(index)`, `setIndex(index)`, `refresh()` and `destroy()`. For tabs that show panels of the same page use a `<div role="tablist">` with `<button class="lg-tab" type="button" role="tab" aria-selected="true">`, and show the panel in `onChange`.
+
+To hide the whole bar while people scroll down, leave `minimize` out and call `initHide(bar, { edge: 'bottom', onChange(hidden) })`. It takes one piece or an array, such as the bar and its accessory, and `edge: 'top'` is for a header. It returns `show()`, for when the page changes its view, and `destroy()`. The piece cannot use the CSS property `translate` for anything else.
 
 Add `.lg-tabbar-inline` to place it in the page. After it, `<a class="lg-glass lg-accessory">` floats above the bar and comes down beside it when it shrinks.
 
