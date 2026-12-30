@@ -16,17 +16,17 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.7.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.7.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.7.0
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.8.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -196,6 +196,8 @@ initSegmented(document.getElementById('size'), (index) => console.log(index));
 ```
 
 It accepts `initialIndex`, `drag` and `onChange`, and returns `setIndex`, `refresh` and `destroy`. Here `setIndex` moves the lens and calls `onChange`. When the options do not fit, a swipe scrolls them instead of dragging the lens.
+
+Add `.lg-segmented-wide` to fill the width of its place, with segments of the same width. A longer label takes the room it needs.
 
 ### In a form
 

@@ -1230,6 +1230,17 @@
   display: none;
 }
 
+/* As wide as its place, with segments of the same width. A longer label takes the room it needs, and when they do not fit
+   it scrolls, like the other. */
+.lg-segmented-wide {
+  display: flex;
+  width: 100%;
+}
+
+.lg-segmented-wide > .lg-seg-tab {
+  flex: 1 0 0;
+}
+
 .lg-seg-lens {
   position: absolute;
   top: 4px;
@@ -1250,6 +1261,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   height: 34px;
   padding: 0 14px;
   flex-shrink: 0;

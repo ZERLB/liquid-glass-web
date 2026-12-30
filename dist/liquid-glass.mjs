@@ -886,7 +886,8 @@ function revealSegment(track, segment, behavior) {
 
 function placeSegmentLens(track, segment) {
   track.style.setProperty('--lg-seg-x', `${segment.offsetLeft}px`);
-  track.style.setProperty('--lg-seg-w', `${segment.offsetWidth}px`);
+  // With its decimals: rounded, the lens of a segment with a share of the width could be a pixel off.
+  track.style.setProperty('--lg-seg-w', getComputedStyle(segment).width);
 }
 
 function placeSegment(track, index, behavior) {

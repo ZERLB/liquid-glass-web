@@ -549,6 +549,48 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
     await page.close();
   });
 
+  // A lens with corners of its own inside a round track looks broken, and it is easy to do by accident.
+  for (const [name, content] of [
+    ['', segmented(['One', 'A longer one', 'Three', 'Four'])],
+    [' as wide as its place', segmented(['Mine', 'Shared', 'Theirs', 'All']).replace('lg-segmented', 'lg-segmented lg-segmented-wide')],
+    [' as wide as its place, with radio buttons', radios('s').replace('lg-segmented', 'lg-segmented lg-segmented-wide')],
+  ]) {
+    it(`the lens is a capsule inside the capsule of its track, in every segment (segmented control${name})`, async () => {
+      const page = await open(content, { setup: startTrack, width: 393 });
+      const count = await page.$$eval('.lg-seg-tab', (segments) => segments.length);
+      for (let i = 0; i < count; i++) {
+        await page.evaluate((to) => control.setIndex(to), i);
+        await settle(page);
+        const seen = await page.evaluate((i) => {
+          const track = get('track');
+          const [lens, segment] = [track.querySelector('.lg-seg-lens'), track.querySelectorAll('.lg-seg-tab')[i]];
+          const [t, l, s] = [track, lens, segment].map((el) => el.getBoundingClientRect());
+          const curve = (el, box) => Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius), box.height / 2);
+          return {
+            corners: Math.abs(curve(lens, l) - (curve(track, t) - (l.top - t.top))),
+            place: Math.max(...['left', 'right', 'top', 'bottom'].map((side) => Math.abs(l[side] - s[side]))),
+            room: Math.min(l.left - t.left, t.right - l.right) - (l.top - t.top),
+            segments: [...track.querySelectorAll('.lg-seg-tab')].map((el) => el.getBoundingClientRect().width),
+            empty: document.documentElement.clientWidth - t.width,
+          };
+        }, i);
+        assert.ok(seen.corners < 1 && seen.place < 0.6 && seen.room > -0.6, JSON.stringify(seen));
+        if (name) {
+          assert.ok(Math.max(...seen.segments) - Math.min(...seen.segments) < 0.1, `the same width: ${seen.segments}`);
+          assert.ok(seen.empty < 60, `it leaves ${seen.empty} px`);
+        }
+      }
+      await page.close();
+    });
+  }
+
+  it('in a segmented control as wide as its place, a longer label is not cut', async () => {
+    const page = await open(segmented(['One', 'A much longer one', 'Three', 'Four']).replace('lg-segmented', 'lg-segmented lg-segmented-wide'), { setup: startTrack });
+    const segments = await page.$$eval('.lg-seg-tab', (els) => els.map((el) => [el.scrollWidth <= el.clientWidth, el.getBoundingClientRect().width]));
+    assert.ok(segments.every(([whole]) => whole) && segments[1][1] > segments[0][1], JSON.stringify(segments));
+    await page.close();
+  });
+
   for (const html of ['lang="en"', 'lang="ar" dir="rtl"']) {
     it(`a control wider than the screen scrolls itself, never the page (${html})`, async () => {
       const page = await open(

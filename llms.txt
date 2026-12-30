@@ -5,13 +5,13 @@
 ## Load it
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.7.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.css">
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.7.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
 </script>
 ```
 
-With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.7.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
+With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.8.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
 
 ## Rules
 
@@ -51,7 +51,7 @@ Add `.lg-tabbar-inline` to place it in the page. After it, `<a class="lg-glass l
 </fieldset>
 ```
 
-`initSegmented(track, (index) => …)`. It returns `setIndex`, `refresh` and `destroy`.
+`initSegmented(track, (index) => …)`. It returns `setIndex`, `refresh` and `destroy`. Add `.lg-segmented-wide` to fill the width of its place, with segments of the same width. Leave the lens its own radius: it is a capsule inside another.
 
 ## Menu
 

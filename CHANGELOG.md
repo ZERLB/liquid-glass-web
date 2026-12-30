@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.8.0 (2026-12-30)
+
+### Added
+
+- `.lg-segmented-wide`: a segmented control as wide as its place, with segments of the same width; a longer label takes the room it needs. The lens is a capsule there too, with the same room around it.
+
+### Fixed
+
+- The lens of a segmented control took its width in whole pixels, so the last segment could be a pixel off.
+
 ## 1.7.0 (2026-12-29)
 
 ### Changed
