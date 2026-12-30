@@ -235,9 +235,24 @@ describe(`in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 : 6 }, 
       for (const animation of next) animation.currentTime = 0;
       return [before, look()];
     });
-    assert.ok(before[1] > 110 && before[3] === 100, 'the lens was inflated');
+    assert.ok(before[1] > 102 && before[3] === 100, 'the lens was inflated');
     before.forEach((value, i) => assert.ok(Math.abs(value - after[i]) < 1, `${before} became ${after}`));
     await page.close();
+  });
+
+  it('nothing swells much when a tab is chosen, and the stylesheet decides how much', async () => {
+    const page = await open(bar([button(), button(), button()]), { setup: startBar });
+    const largest = (to) => page.evaluate((index) => {
+      const el = get('bar');
+      const moves = LG.moveTabBarTo(el, index);
+      const most = (target) => Math.max(1, ...moves.filter((move) => move.effect.target === target).flatMap((move) => move.effect.getKeyframes().map((frame) => parseFloat(frame.scale) || 1)));
+      const found = [most(el), ...[...el.querySelectorAll('.lg-tab svg')].map(most)];
+      moves.forEach((move) => move.finish());
+      return [found[0], Math.max(...found.slice(1))];
+    }, to);
+    assert.deepEqual(await largest(2), [1, 1.06]);
+    await page.evaluate(() => { get('bar').style.cssText = '--lg-icon-grow: 1.3; --lg-bar-grow: 1.04'; });
+    assert.deepEqual(await largest(1), [1.04, 1.3]);
   });
 
   it('with reduced motion the lens does not travel', async () => {
@@ -954,7 +969,7 @@ describe(`dragging the lens in ${browserName}`, { skip: !browser, concurrency: 1
         const under = [...get('bar').querySelectorAll('.lg-tab')].findIndex((tab) => tab.matches('[data-lg-under]'));
         return [under, Math.abs(middle(lens) - middle(get('bar').querySelectorAll('.lg-tab')[2])) < 3, Number(new DOMMatrix(getComputedStyle(lens).transform).d.toFixed(2))];
       });
-      assert.deepEqual(held, [2, true, 1.3], 'the lens is a bubble under the finger');
+      assert.deepEqual(held, [2, true, 1.1], 'the lens is a bubble under the finger');
       await page.mouse.up();
       await settle(page);
       assert.deepEqual(await page.evaluate(() => seen), [2]);

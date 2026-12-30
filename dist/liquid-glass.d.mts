@@ -18,9 +18,9 @@ export interface TabBarOptions {
   initialIndex?: number;
   /** Length of the lens trip in milliseconds. Default: 400. */
   duration?: number;
-  /** How wide the lens gets on the way. Default: 1.18. */
+  /** How wide the lens gets on the way. Default: 1.04. */
   bubbleWidthScale?: number;
-  /** How tall the lens gets on the way. Default: 1.3. */
+  /** How tall the lens gets on the way. Default: 1.1. */
   bubbleHeightScale?: number;
   /** Let people press and slide the lens from tab to tab. Default: true. */
   drag?: boolean;

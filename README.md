@@ -16,17 +16,17 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.7.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.6.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.7.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.6.0
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.7.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -165,8 +165,8 @@ The second argument of `initTabBar` is the `onChange` function or an object:
 | `drag` | `true` | Press the lens and slide it: the tab under it opens on release |
 | `minimize` | `false` | Leave only the active tab while people scroll down. `true` or the element that scrolls |
 | `duration` | `400` | Length of the trip, in milliseconds |
-| `bubbleWidthScale` | `1.18` | How wide the lens gets on the way |
-| `bubbleHeightScale` | `1.3` | How tall the lens gets on the way |
+| `bubbleWidthScale` | `1.04` | How wide the lens gets on the way |
+| `bubbleHeightScale` | `1.1` | How tall the lens gets on the way |
 
 With `drag`, a sideways swipe that starts on the bar moves the lens. Up and down still scroll the page.
 
@@ -479,6 +479,9 @@ Variables you set in your own `:root` win in light and in dark:
 | `--lg-tint-menu` | white, 74% | `#26262a`, 74% | Glass of the menu |
 | `--lg-tint-sheet` | `#fafafc`, 82% | `#1e1e21`, 82% | Glass of the sheet and the alert |
 | `--lg-sheet-margin` | `8px` | same | Space around a sheet that is not at its full height |
+| `--lg-icon-grow` | `1.06` | same | How large the icon of a tab gets as the lens arrives. `1` is not at all |
+| `--lg-bar-grow` | `1` | same | The same for the whole bar |
+| `--lg-thumb-grow` | `1.06 1.12` | same | The same for the thumb of a switch or a slider: width and height |
 | `--lg-fade-top-height` | `112px` | same | Height of the top fade |
 | `--lg-fade-bottom-height` | `28px` | same | Height of the bottom fade |
 | `--lg-fade-bottom-opacity` | `0.48` | same | Strength of the bottom fade, from 0 to 1 |

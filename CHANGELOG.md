@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 (2026-12-29)
+
+### Changed
+
+- Things grow much less under a finger. Choosing or dragging a tab made its icon 30% larger, filled the bar with the lens and swelled the whole bar, which looked like a zoom. The icon now grows 6%, the lens stays inside the bar and the bar keeps its size. Buttons, switches, sliders and alerts are calmer too.
+
+### Added
+
+- `--lg-icon-grow`, `--lg-bar-grow` and `--lg-thumb-grow` set how much, in CSS. For the size they had before: `1.3`, `1.038` and `1.2 1.4`, with `bubbleWidthScale: 1.18` and `bubbleHeightScale: 1.3`.
+
 ## 1.6.0 (2026-12-29)
 
 ### Added

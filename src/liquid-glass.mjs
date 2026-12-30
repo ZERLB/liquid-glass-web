@@ -326,11 +326,16 @@ function liveNumber(el, property, fallback) {
   return Number.isNaN(value) ? fallback : value;
 }
 
+/** How much a piece grows while the lens moves, as the stylesheet says. */
+function growthOf(el, property) {
+  return parseFloat(getComputedStyle(el).getPropertyValue(property)) || 1;
+}
+
 /** How wide and how tall the lens gets while it moves. */
 function bubbleScale(bar, options) {
   return [
-    Number(bar.dataset.growWidth || options.bubbleWidthScale) || 1.18,
-    Number(bar.dataset.growHeight || options.bubbleHeightScale) || 1.3,
+    Number(bar.dataset.growWidth || options.bubbleWidthScale) || 1.04,
+    Number(bar.dataset.growHeight || options.bubbleHeightScale) || 1.1,
   ];
 }
 
@@ -410,6 +415,8 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
   const sign = distance >= 0 ? 1 : -1;
   const stretch = sign * Math.min(Math.abs(distance) * 0.1, 5);
   const [scaleX, scaleY] = bubbleScale(bar, options);
+  const iconGrowth = growthOf(bar, '--lg-icon-grow');
+  const barGrowth = growthOf(bar, '--lg-bar-grow');
   const mix = (target, factor) => 1 + (target - 1) * factor;
 
   // A dragged lens is already a bubble next to its tab: it only has to land.
@@ -457,12 +464,13 @@ export function moveTabBarTo(bar, targetIndex, options = {}) {
   );
   run(
     bar,
-    [[0, 1], [0.125, 1.012], [0.25, 1.028], [0.375, 1.037], [0.42, 1.038], [0.58, 1.038], [0.67, 1.032], [0.79, 1.018], [0.88, 1.007], [0.96, 1], [1, 1]],
+    [[0, 0], [0.125, 0.32], [0.25, 0.74], [0.375, 0.97], [0.42, 1], [0.58, 1], [0.67, 0.84], [0.79, 0.47], [0.88, 0.18], [0.96, 0], [1, 0]]
+      .map(([offset, factor]) => [offset, mix(barGrowth, factor)]),
     live.bar,
     asScale
   );
-  run(toIcon, [[0, 1], [0.26, 1.12], [0.35, 1.3], [0.7, 1.3], [0.88, 1], [1, 1]], live.toIcon, asScale);
-  if (from !== to) run(fromIcon, [[0, 1], [0.18, 1.15], [0.3, 1], [1, 1]], live.fromIcon, asScale);
+  run(toIcon, [[0, 1], [0.26, mix(iconGrowth, 0.4)], [0.35, iconGrowth], [0.7, iconGrowth], [0.88, 1], [1, 1]], live.toIcon, asScale);
+  if (from !== to) run(fromIcon, [[0, 1], [0.18, mix(iconGrowth, 0.5)], [0.3, 1], [1, 1]], live.fromIcon, asScale);
 
   runningAnimations.set(bar, animations);
   return animations;
