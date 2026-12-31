@@ -1,7 +1,7 @@
 // Compiled by `npm run test:types`, never run: the types of each entry point, as a page would use them.
-import { initDrawer, initHide, initMenu, initSearch, initSegmented, initSheet, initStepper, initTabBar, refract, toast, type TabBarOptions } from 'liquid-glass-web';
-import 'liquid-glass-web/css';
-import 'liquid-glass-web/global';
+import { initDrawer, initHide, initMenu, initSearch, initSegmented, initSheet, initStepper, initTabBar, refract, toast, type TabBarOptions } from '@zerlb/liquid-glass-web';
+import '@zerlb/liquid-glass-web/css';
+import '@zerlb/liquid-glass-web/global';
 
 const bar = document.getElementById('tabs');
 const options: TabBarOptions = { minimize: true, drag: false, onChange: (index, item) => item?.focus({ preventScroll: index > 0 }) };

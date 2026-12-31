@@ -5,13 +5,13 @@
 ## Load it
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.css">
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.mjs';
 </script>
 ```
 
-With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.9.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
+With npm: `npm install @zerlb/liquid-glass-web`. Then `import { initTabBar } from '@zerlb/liquid-glass-web'` and `import '@zerlb/liquid-glass-web/css'`. The package called `liquid-glass-web` on npm, without `@zerlb/`, is a different project: do not install that one.
 
 ## Rules
 
@@ -140,7 +140,7 @@ For the menu of an app, at the side. The page behind stays still.
 For a short notice that needs no answer. No HTML to write: the function makes it.
 
 ```js
-import { toast } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
+import { toast } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.mjs';
 
 toast('Saved');
 toast('Moved to the archive', { action: { label: 'Undo', onSelect: () => restore() } });

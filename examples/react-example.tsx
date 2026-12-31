@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { initTabBar, type TabBarController } from 'liquid-glass-web';
-import 'liquid-glass-web/css';
+import { initTabBar, type TabBarController } from '@zerlb/liquid-glass-web';
+import '@zerlb/liquid-glass-web/css';
 
 interface Tab {
   id: string;

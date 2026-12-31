@@ -16,24 +16,24 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.mjs';
 </script>
 ```
 
-With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
+With npm:
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.9.0
+npm install @zerlb/liquid-glass-web
 ```
 
-npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
+The name has a scope. The `liquid-glass-web` package on npm, without `@zerlb/`, is a different project.
 
 ```js
-import { initTabBar } from 'liquid-glass-web';
-import 'liquid-glass-web/css';
+import { initTabBar } from '@zerlb/liquid-glass-web';
+import '@zerlb/liquid-glass-web/css';
 ```
 
 Without modules, load `dist/liquid-glass.global.js` and use `window.LiquidGlass`.
@@ -118,7 +118,7 @@ While only one tab shows, the bar has the attribute `data-lg-minimized`, for you
 As in the social apps, `initHide` takes the bar away with the finger while people scroll down. It comes back on its own when they scroll up a little, reach the end of the page or get to it with the keyboard. Use it instead of `minimize`.
 
 ```js
-import { initHide, initTabBar } from 'liquid-glass-web';
+import { initHide, initTabBar } from '@zerlb/liquid-glass-web';
 
 initTabBar(document.getElementById('tabs'));
 const hiding = initHide(document.getElementById('tabs'));
@@ -190,7 +190,7 @@ It returns a controller:
 ```
 
 ```js
-import { initSegmented } from 'liquid-glass-web';
+import { initSegmented } from '@zerlb/liquid-glass-web';
 
 initSegmented(document.getElementById('size'), (index) => console.log(index));
 ```
@@ -227,7 +227,7 @@ A native popover that opens next to its button, above it or to its other side wh
 ```
 
 ```js
-import { initMenu } from 'liquid-glass-web';
+import { initMenu } from '@zerlb/liquid-glass-web';
 
 initMenu(document.getElementById('more'), (index, item) => console.log(item.textContent));
 ```
@@ -281,7 +281,7 @@ A native `<dialog>` that rises from the bottom of a phone. A finger pulls it up 
 ```
 
 ```js
-import { initSheet } from 'liquid-glass-web';
+import { initSheet } from '@zerlb/liquid-glass-web';
 
 initSheet(document.getElementById('filters'));
 ```
@@ -340,7 +340,7 @@ The menu of an app: a native `<dialog>` that comes from the side where people st
 ```
 
 ```js
-import { initDrawer } from 'liquid-glass-web';
+import { initDrawer } from '@zerlb/liquid-glass-web';
 
 initDrawer(document.getElementById('places'));
 ```
@@ -354,7 +354,7 @@ Its items are the ones of a menu, `.lg-menu-item`, and `aria-current="page"` mar
 A short notice that comes from the top of the screen and leaves on its own.
 
 ```js
-import { toast } from 'liquid-glass-web';
+import { toast } from '@zerlb/liquid-glass-web';
 
 toast('Saved');
 
@@ -389,7 +389,7 @@ A number input between two buttons.
 ```
 
 ```js
-import { initStepper } from 'liquid-glass-web';
+import { initStepper } from '@zerlb/liquid-glass-web';
 
 initStepper(document.getElementById('stepper'));
 ```
@@ -442,7 +442,7 @@ A round button that opens into a field, and stays open while there is text in it
 ```
 
 ```js
-import { initSearch } from 'liquid-glass-web';
+import { initSearch } from '@zerlb/liquid-glass-web';
 
 initSearch(document.getElementById('find'), (text) => console.log(text));
 ```
@@ -454,7 +454,7 @@ It opens and closes without the script, which adds Escape and calls your functio
 `refract` bends what is behind a `.lg-glass` element, at its edges.
 
 ```js
-import { refract } from 'liquid-glass-web';
+import { refract } from '@zerlb/liquid-glass-web';
 
 refract(document.getElementById('tabs'));
 ```
@@ -555,8 +555,8 @@ Variables you set in your own `:root` win in light and in dark:
 ```vue
 <script setup>
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
-import { initTabBar } from 'liquid-glass-web';
-import 'liquid-glass-web/css';
+import { initTabBar } from '@zerlb/liquid-glass-web';
+import '@zerlb/liquid-glass-web/css';
 
 const emit = defineEmits(['change']);
 const bar = useTemplateRef('bar'); // <div ref="bar" class="lg-glass lg-tabbar" …>
@@ -571,8 +571,8 @@ onBeforeUnmount(() => control.destroy());
 
 ```svelte
 <script>
-  import { initTabBar } from 'liquid-glass-web';
-  import 'liquid-glass-web/css';
+  import { initTabBar } from '@zerlb/liquid-glass-web';
+  import '@zerlb/liquid-glass-web/css';
 
   let { onchange } = $props();
   const glass = (bar) => initTabBar(bar, (index) => onchange(index)).destroy;
@@ -585,7 +585,7 @@ onBeforeUnmount(() => control.destroy());
 
 ```css
 @import "tailwindcss";
-@import "liquid-glass-web/css" layer(components);
+@import "@zerlb/liquid-glass-web/css" layer(components);
 ```
 
 ## Browsers and limits

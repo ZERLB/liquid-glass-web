@@ -1,2 +1,2 @@
-// Lets TypeScript accept `import 'liquid-glass-web/css'`.
+// Lets TypeScript accept `import '@zerlb/liquid-glass-web/css'`.
 export {};

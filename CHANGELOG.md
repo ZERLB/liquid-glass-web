@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.0 (2026-12-31)
+
+### Changed
+
+- The library is on npm as `@zerlb/liquid-glass-web`: `npm install @zerlb/liquid-glass-web`. If you installed it from GitHub, write `'@zerlb/liquid-glass-web'` where your imports say `'liquid-glass-web'`. Nothing else changes. The `liquid-glass-web` package on npm, without the scope, is still a different project.
+
 ## 1.9.0 (2026-12-30)
 
 ### Added

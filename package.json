@@ -1,6 +1,6 @@
 {
-  "name": "liquid-glass-web",
-  "version": "1.9.0",
+  "name": "@zerlb/liquid-glass-web",
+  "version": "1.10.0",
   "description": "Tab bar with a glass lens that travels, slides under a finger and makes room for the page, sheets, a drawer, alerts, toasts, menus, slider, segmented control, switch, stepper, search, badges and translucent surfaces for the web, inspired by iOS 26 Liquid Glass. Plain CSS and JavaScript, no dependencies.",
   "keywords": [
     "liquid-glass",
@@ -65,6 +65,9 @@
     "llms.txt",
     "CHANGELOG.md"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
