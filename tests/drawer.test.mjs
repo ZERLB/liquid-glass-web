@@ -125,6 +125,7 @@ describe(`drawers in ${browserName}`, { skip: !browser, concurrency: firefox ? 1
     near((await box(page, '#drawer')).left, 8, 1, 'it opens in its place again');
     await pull(page, 70, { quick: true });
     assert.equal(await isOpen(page), false, 'a flick sends it away');
+    await page.waitForFunction(() => seen.length === 2, { timeout: 5000 }); // the event comes a little after it closes
     assert.deepEqual(await page.evaluate(() => [seen, get('drawer').style.translate, get('drawer').hasAttribute('data-lg-pulling')]), [['closed', 'closed'], '', false]);
     await page.close();
   });
