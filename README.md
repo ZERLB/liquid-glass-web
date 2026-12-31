@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/ZERLB/liquid-glass-web/actions/workflows/tests.yml)
 
-A tab bar with a glass lens that travels from tab to tab, slides under a finger and makes room for the page while you scroll. With it, sheets, alerts, menus, a slider, a switch, a stepper, a segmented control, a search field, badges, and translucent buttons and labels, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
+A tab bar with a glass lens that travels from tab to tab, slides under a finger and makes room for the page while you scroll. With it, sheets, a drawer, alerts, toasts, menus, a slider, a switch, a stepper, a segmented control, a search field, badges, and translucent buttons and labels, inspired by iOS 26. In Chrome and Edge the glass bends the light at its edges. Plain CSS and JavaScript, no dependencies.
 
 **[See it live](https://zerlb.github.io/liquid-glass-web/)** · [Changelog](./CHANGELOG.md) · [En español](#en-español)
 
@@ -16,17 +16,17 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 </script>
 ```
 
 With npm, from GitHub. This library is not on the npm registry: the `liquid-glass-web` package there is a different project.
 
 ```bash
-npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.8.0
+npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.9.0
 ```
 
 npm 12 blocks packages from Git unless you allow them. Put `allow-git=root` in the `.npmrc` of your project so that `npm ci` works too.
@@ -322,6 +322,59 @@ leave.addEventListener('close', () => {
 
 Two long answers go one below the other.
 
+## Drawer
+
+The menu of an app: a native `<dialog>` that comes from the side where people start to read. The page behind stays still while its own list goes up and down.
+
+```html
+<button class="lg-glass lg-btn" type="button" command="show-modal" commandfor="places" aria-label="Menu"><svg aria-hidden="true">…</svg></button>
+
+<dialog id="places" class="lg-glass lg-drawer" closedby="any" aria-label="Menu">
+  <nav>
+    <a class="lg-menu-item" href="/" aria-current="page">Home</a>
+    <a class="lg-menu-item" href="/saved">Saved</a>
+    <hr>
+    <a class="lg-menu-item" href="/settings">Settings</a>
+  </nav>
+</dialog>
+```
+
+```js
+import { initDrawer } from 'liquid-glass-web';
+
+initDrawer(document.getElementById('places'));
+```
+
+The browser opens it, closes it with Escape or a press outside, keeps the focus inside and gives it back. The script lets a finger send it back to its side, and closes it when one of its links is followed, which a page that changes without loading needs. It returns `destroy()`.
+
+Its items are the ones of a menu, `.lg-menu-item`, and `aria-current="page"` marks the open page. `.lg-drawer-end` puts it at the other side. `--lg-drawer-width` is its width, 320 px at most, and `--lg-tint-drawer` its color: it lets more of the page through than a sheet.
+
+## Toast
+
+A short notice that comes from the top of the screen and leaves on its own.
+
+```js
+import { toast } from 'liquid-glass-web';
+
+toast('Saved');
+
+const notice = toast('Moved to the archive', {
+  action: { label: 'Undo', onSelect: () => restore() },
+});
+notice.dismiss();
+```
+
+A screen reader says it without stopping what it was saying. It waits while a pointer is over it or the focus is inside it, and a finger, or Escape, sends it away. Over an open sheet or alert it still shows and its button still works; one that was already there when the sheet opened stays behind it. Three stay at most. The words are shown as text, never as HTML.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `duration` | `4000`, or `8000` with a button | Milliseconds that it stays. With `0` it stays until something sends it away |
+| `edge` | `'top'` | `'bottom'` brings it from below. `--lg-toast-inset` moves it away from the edge, above a tab bar for instance |
+| `icon` | none | An element to show before the words, such as an `<svg>` |
+| `action` | none | One button: `{ label, onSelect }`. Pressing it also sends the notice away |
+
+It returns `element` and `dismiss()`. Do not use it for something people must answer: that is an [alert](#alert).
+
 ## Stepper
 
 A number input between two buttons.
@@ -444,7 +497,8 @@ The bottom one is thin, for pages of pictures. When text scrolls behind the tab 
 | Segment with a radio button | `checked`, by the browser | One Tab stop. The four arrows |
 | Menu item | `aria-checked`, in a choice | Up, Down, Home, End, or its first letter. Escape closes. Up or Down opens it from its button |
 | Element with a menu | `data-lg-held`, while its menu is open | The menu key, or Shift and F10 |
-| Sheet and alert | `aria-expanded`, in the button of its height | Tab stays inside. Escape closes and goes back to the button that opened it |
+| Sheet, drawer and alert | `aria-expanded`, in the button of the height of a sheet | Tab stays inside. Escape closes and goes back to the button that opened it |
+| Toast | `role="log"` in the place where they show | Its button is a Tab stop. Escape sends it away |
 | Stepper | its value, by the browser. `aria-disabled` in the button that has reached its end | One Tab stop for each button and one for the number. Up and Down |
 | Search | its text, by the browser | Escape empties it and closes it |
 | Slider | its value, by the browser | One Tab stop. The four arrows, Home and End |
@@ -538,7 +592,7 @@ onBeforeUnmount(() => control.destroy());
 
 Checked in Chrome 159, in Firefox 162 and in WebKit 27.2, the engine of Safari. What was already in 1.4.0 was also checked in Safari 27.2, on an iPhone simulator.
 
-The buttons with `command` open a sheet or an alert without a script since Chrome 135, Firefox 144 and Safari 26.2. For older ones, call `showModal()` and `close()` yourself. Where `closedby` is missing, `initSheet` closes the sheet with a press outside.
+The buttons with `command` open a sheet or an alert without a script since Chrome 135, Firefox 144 and Safari 26.2. For older ones, call `showModal()` and `close()` yourself. Where `closedby` is missing, `initSheet` and `initDrawer` close it with a press outside. The drawer and the toast came in 1.9.0 and were checked in Chrome 160, Firefox 162 and WebKit 27.2, not yet on an iPhone.
 
 Only browsers based on Chromium bend the light at the edges. Safari and Firefox do not draw SVG filters in `backdrop-filter`, so there the edges stay plain.
 
@@ -563,6 +617,8 @@ Barra de pestañas con una lente de vidrio que viaja de una a otra, hojas, alert
 - **La lente se arrastra:** se aprieta, se desliza a otra pestaña y se abre al soltar. También en el control segmentado. Se apaga con `drag: false`.
 - **Menú:** un `popover` con la clase `lg-menu` que sale junto a su botón. `initMenu` le pone las flechas del teclado y avisa qué se eligió. Con `context` también sale al dejar apretado un elemento o con clic derecho.
 - **Hoja:** un `<dialog>` con la clase `lg-sheet` que sube desde abajo. Con `initSheet`, el dedo la hace más alta o la quita. En pantallas anchas es una tarjeta al centro.
+- **Menú lateral:** un `<dialog>` con la clase `lg-drawer` que sale del lado donde se empieza a leer. Lo de atrás se queda quieto y deja ver más la página que una hoja. Con `initDrawer`, el dedo lo regresa a su lado y se cierra al seguir uno de sus enlaces.
+- **Avisos:** `toast('Guardado')` enseña una cápsula arriba que se va sola. Puede llevar un botón, como Deshacer, y también sale encima de una hoja abierta.
 - **Alerta y confirmación:** `lg-alert` detiene todo hasta que se contesta. Para algo más ligero, un `lg-menu` con su pregunta sale junto al botón. Ninguna necesita JavaScript.
 - **Contador:** un `<input type="number">` entre dos botones, con la clase `lg-stepper` e `initStepper`.
 - **Búsqueda:** `lg-search` es un botón redondo que se abre como campo de texto.

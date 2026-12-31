@@ -27,6 +27,7 @@
   --lg-tint-card: rgba(255, 255, 255, 0.78);
   --lg-tint-menu: rgba(255, 255, 255, 0.74);
   --lg-tint-sheet: rgba(250, 250, 252, 0.82);
+  --lg-tint-drawer: rgba(250, 250, 252, 0.72); /* the menu at the side lets more of the page through */
 
   /* Multi-layer specular inset rim highlights (light mode) */
   --lg-rim-light:
@@ -151,6 +152,7 @@
     --lg-tint-card: rgba(255, 255, 255, 0.055);
     --lg-tint-menu: rgba(38, 38, 42, 0.74);
     --lg-tint-sheet: rgba(30, 30, 33, 0.82);
+    --lg-tint-drawer: rgba(30, 30, 33, 0.72);
     --lg-rim-light:
       inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
       inset 0 1px 0 rgba(255, 255, 255, 0.0764),
@@ -231,6 +233,7 @@
   --lg-tint-card: rgba(255, 255, 255, 0.055);
   --lg-tint-menu: rgba(38, 38, 42, 0.74);
   --lg-tint-sheet: rgba(30, 30, 33, 0.82);
+  --lg-tint-drawer: rgba(30, 30, 33, 0.72);
   --lg-rim-light:
     inset 0 1.34px 0 rgba(255, 255, 255, 0.058),
     inset 0 1px 0 rgba(255, 255, 255, 0.0764),
@@ -1433,6 +1436,12 @@
   border-width: 0 2px 2px 0;
 }
 
+/* The page that is open, in a list of links. */
+.lg-menu-item[aria-current]:not([aria-current="false"]) {
+  background: var(--lg-lens-bg);
+  font-weight: 600;
+}
+
 /* The question of a confirmation, or the name of a section. */
 .lg-menu-note {
   margin: 0;
@@ -1461,17 +1470,19 @@
   }
 }
 
-.lg-menu > hr {
+.lg-menu > hr,
+.lg-drawer hr {
   margin: 6px 14px;
   border: 0;
   border-top: 1px solid var(--lg-card-border);
 }
 
 /* ============================================================================
-   Sheet and alert: native dialogs
+   Sheet, alert and drawer: native dialogs
    ============================================================================ */
 .lg-sheet,
-.lg-alert {
+.lg-alert,
+.lg-drawer {
   position: fixed;
   z-index: 40; /* the same as the menu: it leaves the top layer before it is out of sight */
   max-width: none;
@@ -1486,7 +1497,7 @@
 }
 
 /* With `overflow`, the page behind stays still while people scroll over it. */
-:is(.lg-sheet, .lg-alert)::backdrop {
+:is(.lg-sheet, .lg-alert, .lg-drawer)::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background: rgba(0, 0, 0, 0.28);
@@ -1494,12 +1505,12 @@
   transition: opacity 0.3s, overlay 0.3s allow-discrete, display 0.3s allow-discrete;
 }
 
-:is(.lg-sheet, .lg-alert)[open]::backdrop {
+:is(.lg-sheet, .lg-alert, .lg-drawer)[open]::backdrop {
   opacity: 1;
   animation: lg-fade-in 0.3s;
 }
 
-:is(.lg-sheet, .lg-alert):not([open]) {
+:is(.lg-sheet, .lg-alert, .lg-drawer):not([open]) {
   pointer-events: none; /* on its way out */
 }
 
@@ -1725,8 +1736,158 @@
   color: inherit;
 }
 
+/* The menu of an app: it comes from the side where people start to read, and the page behind stays still. */
+.lg-drawer {
+  --lg-radius: 30px;
+  --lg-drawer-out: -1; /* the side it leaves to: -1 is the left one */
+  inset-block: 0;
+  inset-inline: 0 auto;
+  width: min(var(--lg-drawer-width, 320px), calc(100% - 56px));
+  height: auto;
+  max-height: none;
+  margin: var(--lg-sheet-margin);
+  margin-block: max(var(--lg-sheet-margin), env(safe-area-inset-top, 0px)) max(var(--lg-sheet-margin), env(safe-area-inset-bottom, 0px));
+  padding: 10px;
+  overflow: auto;
+  background-color: var(--lg-tint-drawer);
+  translate: calc(var(--lg-drawer-out) * (100% + 2 * var(--lg-sheet-margin))) 0;
+  transition: translate 0.4s cubic-bezier(0.32, 0.72, 0, 1), overlay 0.4s allow-discrete, display 0.4s allow-discrete;
+}
+
+.lg-drawer-end {
+  --lg-drawer-out: 1;
+  inset-inline: auto 0;
+}
+
+.lg-drawer:dir(rtl) {
+  --lg-drawer-out: 1;
+}
+
+.lg-drawer-end:dir(rtl) {
+  --lg-drawer-out: -1;
+}
+
+.lg-drawer[open] {
+  translate: none;
+  animation: lg-drawer-in 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@keyframes lg-drawer-in {
+  from {
+    translate: calc(var(--lg-drawer-out) * (100% + 2 * var(--lg-sheet-margin))) 0;
+  }
+}
+
+/* Its list goes up and down on its own. Only a finger that goes sideways is for initDrawer(). */
+.lg-drawer[data-lg-ready] {
+  touch-action: pan-y;
+}
+
+.lg-drawer[data-lg-pulling] {
+  transition: none;
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* What is behind comes back as the drawer leaves with the finger. */
+.lg-drawer[data-lg-pulling]::backdrop {
+  opacity: calc(1 - var(--lg-drawer-pull, 0));
+  transition: none;
+}
+
+/* ============================================================================
+   Toast: a short notice that leaves on its own. toast() makes both.
+   ============================================================================ */
+.lg-toasts {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  display: flex;
+  flex-direction: column-reverse; /* the newest one is next to the edge it came from */
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--lg-toast-inset, 12px)) 12px 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+  pointer-events: none; /* the page under it still works; only a notice takes the finger */
+}
+
+.lg-toasts[data-lg-edge="bottom"] {
+  inset: auto 0 0;
+  flex-direction: column;
+  padding: 0 12px calc(env(safe-area-inset-bottom, 0px) + var(--lg-toast-inset, 12px));
+}
+
+.lg-toast {
+  --lg-radius: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  max-width: min(100%, 440px);
+  padding: 8px 18px;
+  background-color: var(--lg-tint-menu);
+  -webkit-backdrop-filter: blur(22px) saturate(1.55);
+  backdrop-filter: var(--lg-refraction,) blur(22px) saturate(1.55);
+  box-shadow: var(--lg-rim-light-sm), var(--lg-edge), 0 10px 30px rgba(0, 0, 0, 0.18);
+  font: 500 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  pointer-events: auto;
+  touch-action: none; /* a finger sends it back to its edge */
+  transition: translate 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.lg-toast[data-lg-pulling] {
+  transition: none;
+}
+
+.lg-toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lg-toast > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* As tall as a finger needs, without making the notice taller. */
+.lg-toast-action {
+  flex: none;
+  min-height: 44px;
+  margin-block: -8px;
+  margin-inline: 0 -12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--lg-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lg-toast-action:is(:hover, :active) {
+  background: var(--lg-lens-bg);
+}
+
+.lg-toast-action:focus-visible {
+  outline: 2px solid var(--lg-accent);
+  outline-offset: -2px;
+}
+
 /* The display values above would otherwise win over the hidden attribute. */
-:is(.lg-btn, .lg-group, .lg-pill, .lg-input, .lg-search, .lg-stepper, .lg-tabbar, .lg-tab, .lg-accessory, .lg-segmented, .lg-seg-tab, .lg-menu-item, .lg-badge, .lg-grabber)[hidden] {
+:is(.lg-btn, .lg-group, .lg-pill, .lg-input, .lg-search, .lg-stepper, .lg-tabbar, .lg-tab, .lg-accessory, .lg-segmented, .lg-seg-tab, .lg-menu-item, .lg-badge, .lg-grabber, .lg-toast)[hidden] {
   display: none;
 }
 
@@ -1955,6 +2116,10 @@
     background: Highlight;
     color: HighlightText;
   }
+  .lg-menu-item[aria-current]:not([aria-current="false"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1981,7 +2146,8 @@
     animation: none;
   }
   .lg-sheet,
-  .lg-alert {
+  .lg-alert,
+  .lg-drawer {
     translate: none;
     scale: none;
     opacity: 0;
@@ -1989,10 +2155,14 @@
     transition-duration: 0.2s;
   }
   .lg-sheet[open],
-  .lg-alert[open] {
+  .lg-alert[open],
+  .lg-drawer[open] {
     opacity: 1;
     scale: none;
     animation: lg-fade-in 0.2s;
+  }
+  .lg-toast {
+    transition: none;
   }
   .lg-search > .lg-input,
   .lg-search > .lg-btn {
@@ -2019,6 +2189,7 @@
 @media print {
   .lg-tabbar:not(.lg-tabbar-inline),
   .lg-accessory,
+  .lg-toasts,
   .lg-fade-top,
   .lg-fade-bottom {
     display: none;

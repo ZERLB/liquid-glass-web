@@ -114,6 +114,32 @@ export interface SheetController {
   destroy(): void;
 }
 
+export interface DrawerController {
+  /** Remove listeners. The dialog still opens and closes. */
+  destroy(): void;
+}
+
+export interface ToastOptions {
+  /**
+   * Milliseconds that the notice stays. Default: 4000, and 8000 when it has a button. It waits while a pointer is over
+   * it or the focus is inside it. With `0` it stays until `dismiss()`, its button or a finger sends it away.
+   */
+  duration?: number;
+  /** The edge of the screen it comes from. Default: `'top'`. */
+  edge?: 'top' | 'bottom';
+  /** An icon to show before the words, such as an `<svg>` element. */
+  icon?: Element;
+  /** One button, such as Undo. Pressing it also sends the notice away. */
+  action?: { label: string; onSelect?: () => void };
+}
+
+export interface ToastController {
+  /** The notice, to add a class of yours to it. */
+  element: HTMLElement;
+  /** Send it away now. */
+  dismiss(): void;
+}
+
 export interface StepperController {
   /** Turn the buttons on or off again after your code changes the value. Your changes to its limits are followed. */
   refresh(): void;
@@ -177,6 +203,18 @@ export function initMenu(menu: HTMLElement | null, options?: MenuOptions | Selec
 export function initSheet(sheet: HTMLDialogElement | null, options?: SheetOptions | ((index: number) => void)): SheetController;
 
 /**
+ * Lets a finger send a `.lg-drawer`, which is a native dialog, back to its side, and closes it when a link inside it
+ * is followed.
+ */
+export function initDrawer(drawer: HTMLDialogElement | null): DrawerController;
+
+/**
+ * Shows a short notice at an edge of the screen, over an open dialog too, and takes it away after a while. A screen
+ * reader says it. A string is shown as text, never as HTML.
+ */
+export function toast(message: string | Node, options?: ToastOptions): ToastController;
+
+/**
  * Starts the two buttons of a `.lg-stepper`: the first one goes down and the last one goes up. The number input tells
  * its changes with its own `input` and `change` events.
  */
@@ -203,6 +241,8 @@ export const LiquidGlass: {
   setSegmentedIndex: typeof setSegmentedIndex;
   initMenu: typeof initMenu;
   initSheet: typeof initSheet;
+  initDrawer: typeof initDrawer;
+  toast: typeof toast;
   initStepper: typeof initStepper;
   initSearch: typeof initSearch;
   canRefract: typeof canRefract;

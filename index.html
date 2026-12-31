@@ -246,6 +246,14 @@
         <button class="lg-glass lg-btn lg-btn-pill lg-btn-prominent" type="button" command="show-modal" commandfor="about-painting">Open</button>
       </div>
       <div class="row">
+        <span>Menu at the side</span>
+        <button class="lg-glass lg-btn lg-btn-pill" type="button" command="show-modal" commandfor="rooms">Rooms</button>
+      </div>
+      <div class="row">
+        <span>Notice that leaves on its own</span>
+        <button id="notify" class="lg-glass lg-btn lg-btn-pill" type="button">Save a painting</button>
+      </div>
+      <div class="row">
         <span>Alert</span>
         <button class="lg-glass lg-btn lg-btn-pill" type="button" command="show-modal" commandfor="leave">Leave the museum</button>
       </div>
@@ -280,6 +288,8 @@
         <div><dt><code>.lg-group</code></dt><dd>Several buttons in one piece of glass.</dd></div>
         <div><dt><code>.lg-menu</code></dt><dd>Opens next to its button, like the one that sorts the paintings, or where something is held. It is also the confirmation above.</dd></div>
         <div><dt><code>.lg-sheet</code></dt><dd>A dialog that stops at half the screen and at all of it. A finger pulls it up, or away.</dd></div>
+        <div><dt><code>.lg-drawer</code></dt><dd>The menu of an app, at the side. The page behind stays still, and a finger sends it back.</dd></div>
+        <div><dt><code>.lg-toast</code></dt><dd>A notice that comes from the top and leaves on its own. It can have one button.</dd></div>
         <div><dt><code>.lg-alert</code></dt><dd>A question that stops everything else. No script.</dd></div>
         <div><dt><code>.lg-stepper</code></dt><dd>A number input between two buttons, which repeat while they are held.</dd></div>
         <div><dt><code>.lg-search</code></dt><dd>A round button that opens into a field.</dd></div>
@@ -309,7 +319,7 @@
         </button>
         <span role="status"></span>
       </div>
-<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.css"&gt;
+<pre tabindex="0" role="region" aria-label="Tab bar code"><code id="code-tabs">&lt;link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.css"&gt;
 
 &lt;div id="tabs" class="lg-glass lg-tabbar" role="tablist" aria-label="Sections"&gt;
   &lt;span class="lg-lens" aria-hidden="true"&gt;
@@ -321,7 +331,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 
   initTabBar(document.getElementById('tabs'), (index) =&gt; {
     console.log('Tab', index);
@@ -343,7 +353,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { initSegmented } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 
   initSegmented(document.getElementById('size'), (index) =&gt; {
     console.log('Size', index);
@@ -368,7 +378,7 @@
 &lt;/div&gt;
 
 &lt;script type="module"&gt;
-  import { initMenu } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { initMenu } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 
   initMenu(document.getElementById('more'), (index, item) =&gt; {
     console.log(item.textContent);
@@ -384,7 +394,7 @@
         <span role="status"></span>
       </div>
 <pre tabindex="0" role="region" aria-label="Bent edges code"><code id="code-edges">&lt;script type="module"&gt;
-  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { refract } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 
   // Chrome and Edge. Other browsers keep the plain edge.
   refract(document.getElementById('tabs'));
@@ -410,7 +420,7 @@
 &lt;/dialog&gt;
 
 &lt;script type="module"&gt;
-  import { initSheet } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { initSheet } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 
   initSheet(document.getElementById('filters'));
 &lt;/script&gt;</code></pre>
@@ -475,6 +485,18 @@
     </div>
   </dialog>
 
+  <dialog id="rooms" class="lg-glass lg-drawer" closedby="any" aria-label="Rooms of the museum">
+    <nav>
+      <p class="lg-menu-note"><strong>The Met</strong>Rooms of this visit</p>
+      <a class="lg-menu-item" href="#gallery" aria-current="page">Paintings</a>
+      <a class="lg-menu-item" href="#controls">Controls</a>
+      <a class="lg-menu-item" href="#code">Code</a>
+      <hr>
+      <a class="lg-menu-item" href="#about">About</a>
+      <a class="lg-menu-item" href="https://github.com/ZERLB/liquid-glass-web" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </dialog>
+
   <dialog id="leave" class="lg-glass lg-alert" aria-labelledby="leave-title">
     <h2 id="leave-title">Leave the museum?</h2>
     <p>The paintings will wait for you here.</p>
@@ -520,7 +542,7 @@
   <div class="lg-fade-bottom"><span></span></div>
 
   <script type="module">
-    import { initTabBar, initHide, initSegmented, initMenu, initSheet, initStepper, initSearch, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
+    import { initTabBar, initHide, initSegmented, initMenu, initSheet, initDrawer, toast, initStepper, initSearch, canRefract, refract, setTheme, setVariant } from './dist/liquid-glass.mjs';
 
     const $ = (id) => document.getElementById(id);
     const query = new URLSearchParams(location.search); // ?theme=dark&variant=tinted
@@ -543,9 +565,10 @@
     if (linked > 0) show(linked);
     // What the bar does while people scroll down: 0 shrinks, 1 hides with what floats above it, 2 stays
     let hiding = null;
+    let tabs = null;
     const startTabs = (scrolling) => {
       hiding?.destroy();
-      initTabBar($('tabs'), { initialIndex: open, onChange: show, minimize: scrolling === 0 });
+      tabs = initTabBar($('tabs'), { initialIndex: open, onChange: show, minimize: scrolling === 0 });
       hiding = scrolling === 1 ? initHide([$('tabs'), $('search')]) : null;
     };
     const scrolling = initSegmented($('scrolling'), startTabs);
@@ -642,6 +665,23 @@
       },
     });
     initSheet($('about-painting'));
+
+    // The drawer leads to the same four places as the tab bar, and closes on its own when a link is followed.
+    initDrawer($('rooms'));
+    const rooms = [...$('rooms').querySelectorAll('a[href^="#"]')];
+    $('rooms').addEventListener('click', (event) => {
+      const index = rooms.indexOf(event.target.closest('a'));
+      if (index < 0) return;
+      event.preventDefault();
+      tabs.moveTo(index);
+    });
+    const markRoom = () => rooms.forEach((room, i) => (i === open ? room.setAttribute('aria-current', 'page') : room.removeAttribute('aria-current')));
+    $('rooms').addEventListener('beforetoggle', markRoom);
+
+    // A notice with a button. The one that undoes says so with another notice.
+    $('notify').addEventListener('click', () => {
+      toast('Saved to your visit', { action: { label: 'Undo', onSelect: () => toast('Removed from your visit') } });
+    });
     initStepper($('visitors'));
     initSearch($('find'));
     $('find').addEventListener('submit', (event) => event.preventDefault());

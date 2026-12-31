@@ -3,7 +3,7 @@
   'use strict';
   /**
    * Liquid Glass Web: tab bar with a travelling lens that makes room for the page, pieces that leave while people
-   * scroll down, segmented control, menu, sheet, stepper, search, and edges that bend the light.
+   * scroll down, segmented control, menu, sheet, drawer, toast, stepper, search, and edges that bend the light.
    * No dependencies. Motion runs on the Web Animations API.
    */
 
@@ -29,6 +29,9 @@
   const FLICK = 250; // milliseconds that a sheet would go on after the finger lets go
   const DETENTS = { medium: 0.5, large: 1 }; // shares of the screen
   const GESTURES = ['wheel', 'touchmove', 'pointerdown', 'keydown']; // what tells a person from a page that scrolls itself
+  const GLIDE = { duration: 250, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' }; // how something leaves
+  const TOAST_STAYS = 4000; // milliseconds that a notice stays, and twice as long when it has a button
+  const TOASTS_AT_ONCE = 3;
 
   const runningAnimations = new WeakMap();
   const controllers = new WeakMap();
@@ -1182,6 +1185,41 @@
   }
 
   /* ============================================================================
+     What a sheet and a drawer share: they are native dialogs that a finger sends away
+     ============================================================================ */
+
+  /** Ask first, as Escape does: the page may keep it open while there is something to save. */
+  function askToClose(dialog) {
+    if (typeof dialog.requestClose === 'function') dialog.requestClose();
+    else dialog.close();
+  }
+
+  /**
+   * Safari and Firefox take a dialog away at once when it closes. There it first goes on to `translate`, out of the
+   * screen. Returns a function that undoes the movement, which a finger may have stopped.
+   */
+  async function goOut(dialog, translate) {
+    const moves = [dialog.animate({ translate }, GLIDE), dialog.animate({ opacity: 0 }, { ...GLIDE, pseudoElement: '::backdrop' })];
+    const isOut = await moves[0].finished.then(() => true, () => false); // or a finger catches it on its way
+    if (isOut) askToClose(dialog);
+    return () => moves.forEach((move) => move.cancel());
+  }
+
+  /** The listeners that close it from outside, for the browsers without closedby="any". */
+  function outsideCloses(dialog) {
+    if (dialog.getAttribute('closedby') !== 'any' || 'closedBy' in HTMLDialogElement.prototype) return [];
+    let pressedOutside = false;
+    const isOutside = ({ target, clientX: x, clientY: y }) => {
+      const box = dialog.getBoundingClientRect();
+      return target === dialog && (x < box.left || x > box.right || y < box.top || y > box.bottom);
+    };
+    return [
+      ['pointerdown', (event) => (pressedOutside = isOutside(event))],
+      ['pointerup', (event) => pressedOutside && isOutside(event) && askToClose(dialog)],
+    ];
+  }
+
+  /* ============================================================================
      Sheet: a native dialog that a finger can make taller, shorter or send away
      ============================================================================ */
 
@@ -1219,28 +1257,10 @@
       return at;
     };
 
-    /** Ask first, as Escape does: the page may keep it open while there is something to save. */
-    const close = () => {
-      if (typeof sheet.requestClose === 'function') sheet.requestClose();
-      else sheet.close();
-    };
-
-    /** Safari and Firefox take a dialog away at once when it closes. There it first goes on to the edge of the screen. */
-    const goOut = async () => {
-      const timing = { duration: 250, easing: 'cubic-bezier(0.32, 0.72, 0, 1)', fill: 'forwards' };
-      const moves = [
-        sheet.animate({ translate: `0 ${window.innerHeight - sheet.offsetTop}px` }, timing),
-        sheet.animate({ opacity: 0 }, { ...timing, pseudoElement: '::backdrop' }),
-      ];
-      const isOut = await moves[0].finished.then(() => true, () => false); // or a finger catches it on its way
-      if (isOut) close();
-      return () => moves.forEach((move) => move.cancel());
-    };
-
     const leave = async (stay) => {
       ['data-lg-pulling', 'data-lg-large'].forEach((name) => sheet.removeAttribute(name)); // it leaves as tall as it is
-      if (CSS.supports('overlay', 'auto') || prefersReducedMotion()) close();
-      else (await goOut())();
+      if (CSS.supports('overlay', 'auto') || prefersReducedMotion()) askToClose(sheet);
+      else (await goOut(sheet, `0 ${window.innerHeight - sheet.offsetTop}px`))();
       if (pull) return;
       if (sheet.open) stay(); // the page did not let it go
       else sheet.style.translate = ''; // it goes on from the finger to the edge of the screen
@@ -1309,16 +1329,6 @@
     // It opens at its first height, whatever it was when it was closed.
     const onBeforeToggle = (event) => event.target === sheet && event.newState === 'open' && rest(0);
 
-    // Browsers without closedby="any" do not close it from outside.
-    let pressedOutside = false;
-    const isOutside = ({ target, clientX: x, clientY: y }) => {
-      const box = sheet.getBoundingClientRect();
-      return target === sheet && (x < box.left || x > box.right || y < box.top || y > box.bottom);
-    };
-    const onDownOutside = (event) => (pressedOutside = isOutside(event));
-    const onUpOutside = (event) => pressedOutside && isOutside(event) && close();
-    const helps = sheet.getAttribute('closedby') === 'any' && !('closedBy' in HTMLDialogElement.prototype);
-
     const listeners = [
       ['pointerdown', onDown],
       ['pointermove', onMove],
@@ -1328,7 +1338,7 @@
       ['click', onClick],
       ['keydown', onKeydown],
       ['beforetoggle', onBeforeToggle],
-      ...(helps ? [['pointerdown', onDownOutside], ['pointerup', onUpOutside]] : []),
+      ...outsideCloses(sheet),
     ];
     listeners.forEach(([type, listener]) => sheet.addEventListener(type, listener));
     if (grabber) grabber.hidden = shares.length < 2;
@@ -1341,6 +1351,252 @@
       sheet.style.removeProperty('--lg-sheet-height');
       sheet.style.translate = '';
     });
+  }
+
+  /* ============================================================================
+     Drawer: a native dialog at the side, which a finger sends back there
+     ============================================================================ */
+
+  function initDrawer(drawer) {
+    if (!drawer) return { destroy: () => {} };
+    controllers.get(drawer)?.destroy();
+    let pull = null;
+    let justPulled = false;
+
+    /** The side it leaves to: -1 is the left one. */
+    const out = () => (drawer.classList.contains('lg-drawer-end') === isRtl(drawer) ? -1 : 1);
+    /** How far it is from being out of sight. */
+    const room = () => (out() < 0 ? drawer.getBoundingClientRect().right : window.innerWidth - drawer.getBoundingClientRect().left);
+
+    const stay = () => {
+      drawer.removeAttribute('data-lg-pulling');
+      drawer.style.removeProperty('--lg-drawer-pull');
+      drawer.style.translate = ''; // back to its place, or on to the edge of the screen when it has closed
+    };
+
+    const leave = async (far) => {
+      if (CSS.supports('overlay', 'auto') || prefersReducedMotion()) askToClose(drawer);
+      else (await goOut(drawer, `${out() * far}px 0`))();
+      if (!pull) stay();
+    };
+
+    const onDown = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      // A field takes the finger for its own text, and a slider for its thumb.
+      if (!event.isPrimary || event.button !== 0 || target?.closest('input, select, textarea, [contenteditable]')) return;
+      pull = { id: event.pointerId, x: event.clientX, y: event.clientY, moving: false, by: 0, speed: 0, last: event.clientX, time: event.timeStamp };
+    };
+
+    const onMove = (event) => {
+      if (event.pointerId !== pull?.id) return;
+      if (!pull.moving) {
+        const by = (event.clientX - pull.x) * out();
+        // A mouse that was let go outside, or a finger that goes up or down its list.
+        if (!event.buttons || Math.abs(event.clientY - pull.y) > Math.max(DRAG_START, by)) pull = null;
+        if (!pull || by < DRAG_START) return;
+        Object.assign(pull, { moving: true, x: event.clientX, room: room() });
+        if (drawer.hasPointerCapture?.(pull.id) === false) drawer.setPointerCapture(pull.id);
+        drawer.setAttribute('data-lg-pulling', '');
+        drawer.getAnimations().forEach((animation) => animation.cancel());
+      }
+      const elapsed = event.timeStamp - pull.time;
+      if (elapsed > 0) {
+        pull.speed = 0.4 * pull.speed + (0.6 * (event.clientX - pull.last) * out()) / elapsed;
+        Object.assign(pull, { last: event.clientX, time: event.timeStamp });
+      }
+      pull.by = Math.max(0, (event.clientX - pull.x) * out()); // only towards its side
+      drawer.style.translate = `${(pull.by * out()).toFixed(1)}px 0`;
+      drawer.style.setProperty('--lg-drawer-pull', Math.min(1, pull.by / pull.room).toFixed(3));
+    };
+
+    const onUp = (event) => {
+      if (event.pointerId !== pull?.id) return;
+      const { moving, by, speed, time, room: far } = pull;
+      pull = null;
+      if (!moving) return;
+      justPulled = true;
+      setTimeout(() => (justPulled = false));
+      // Where it would stop on its own: a quick flick goes further than the finger did.
+      const aim = by + (event.timeStamp - time < 80 ? speed * FLICK : 0);
+      if (event.type === 'pointerup' && aim > far / 3) leave(far);
+      else stay();
+    };
+
+    // Before the click reaches what is inside: the end of a pull is not a press on the link under the finger.
+    const onClick = (event) => {
+      if (justPulled) {
+        justPulled = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      // The page it leads to may be this same document, where the drawer would stay on top of it.
+      if (link && !opensElsewhere(link, event)) askToClose(drawer);
+    };
+
+    const listeners = [
+      ['pointerdown', onDown],
+      ['pointermove', onMove],
+      ['pointerup', onUp],
+      ['pointercancel', onUp],
+      ['dragstart', (event) => pull && event.preventDefault()], // a link would go with the finger instead
+      ['click', onClick, true],
+      ...outsideCloses(drawer),
+    ];
+    listeners.forEach(([type, listener, early]) => drawer.addEventListener(type, listener, early));
+    drawer.setAttribute('data-lg-ready', '');
+
+    return register(drawer, {}, () => {
+      listeners.forEach(([type, listener, early]) => drawer.removeEventListener(type, listener, early));
+      drawer.removeAttribute('data-lg-ready');
+      pull = null;
+      stay();
+    });
+  }
+
+  /* ============================================================================
+     Toast: a notice that comes from an edge of the screen and leaves on its own
+     ============================================================================ */
+
+  const toastStacks = new Map(); // one for each edge
+  const toastEnds = new WeakMap(); // how to send each notice away
+
+  /** What is outside a dialog that stops the page cannot be pressed or read aloud, so the notices go into it. */
+  function placeToasts(stack) {
+    const home = Array.from(document.querySelectorAll('dialog:modal')).at(-1) ?? document.body;
+    if (stack.parentNode !== home) {
+      home.append(stack);
+      if (home !== document.body) home.addEventListener('close', () => stack.isConnected && placeToasts(stack), { once: true });
+    }
+    if (typeof stack.showPopover !== 'function') return;
+    // Above whatever opened after it. Not while it shows a notice, which would start again.
+    if (stack.matches(':popover-open') && !stack.childElementCount) stack.hidePopover();
+    if (!stack.matches(':popover-open')) stack.showPopover();
+  }
+
+  function toast(message, { duration, edge = 'top', icon, action } = {}) {
+    if (typeof document === 'undefined') return { element: null, dismiss: () => {} };
+    const away = edge === 'bottom' ? 1 : -1;
+    const element = document.createElement('div');
+    const text = document.createElement('span');
+    element.className = 'lg-glass lg-toast';
+    text.append(message); // as text: what a person wrote stays what they wrote
+    element.append(...(icon ? [icon, text] : [text]));
+
+    let stack = toastStacks.get(edge);
+    if (!stack?.isConnected) {
+      stack = document.createElement('div');
+      stack.className = 'lg-toasts';
+      stack.setAttribute('data-lg-edge', edge);
+      stack.setAttribute('role', 'log'); // a screen reader says each notice when it comes, without stopping what it was saying
+      stack.setAttribute('popover', 'manual'); // over a dialog too
+      toastStacks.set(edge, stack);
+    }
+
+    let left = duration ?? (action ? 2 * TOAST_STAYS : TOAST_STAYS);
+    let timer = null;
+    let since = 0;
+    let pull = null;
+    let gone = false;
+    let isOver = false;
+    let hasFocus = false;
+
+    const run = () => {
+      if (gone || timer !== null || !(left > 0) || !element.isConnected) return;
+      since = performance.now();
+      timer = setTimeout(dismiss, left);
+    };
+    /** While a pointer is over it, or the focus inside it, there is time to read it and to press its button. */
+    const hold = () => {
+      if (timer === null) return;
+      clearTimeout(timer);
+      timer = null;
+      left = Math.max(1000, left - (performance.now() - since));
+    };
+    const wait = (changes) => () => {
+      ({ isOver = isOver, hasFocus = hasFocus } = changes);
+      if (isOver || hasFocus) hold();
+      else run();
+    };
+
+    const onDown = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!event.isPrimary || event.button !== 0 || event.pointerType === 'mouse' || target?.closest('button, a[href]')) return;
+      pull = { id: event.pointerId, y: event.clientY, by: 0, moving: false };
+    };
+    const onMove = (event) => {
+      if (event.pointerId !== pull?.id) return;
+      pull.by = Math.max(0, (event.clientY - pull.y) * away); // only towards its edge
+      if (!pull.moving && pull.by < DRAG_START) return;
+      if (!pull.moving && element.hasPointerCapture?.(pull.id) === false) element.setPointerCapture(pull.id);
+      pull.moving = true;
+      element.setAttribute('data-lg-pulling', '');
+      element.style.translate = `0 ${(pull.by * away).toFixed(1)}px`;
+    };
+    const onUp = (event) => {
+      if (event.pointerId !== pull?.id) return;
+      const { moving, by } = pull;
+      pull = null;
+      if (!moving) return;
+      element.removeAttribute('data-lg-pulling');
+      if (event.type === 'pointerup' && by > element.offsetHeight / 2) dismiss();
+      else element.style.translate = '';
+    };
+    const onKeydown = (event) => event.key === 'Escape' && !event.isComposing && dismiss();
+
+    const listeners = [
+      ['pointerenter', wait({ isOver: true })],
+      ['pointerleave', wait({ isOver: false })],
+      ['focusin', wait({ hasFocus: true })],
+      ['focusout', wait({ hasFocus: false })],
+      ['pointerdown', onDown],
+      ['pointermove', onMove],
+      ['pointerup', onUp],
+      ['pointercancel', onUp],
+      ['keydown', onKeydown],
+    ];
+
+    function dismiss() {
+      if (gone) return;
+      gone = true;
+      clearTimeout(timer);
+      listeners.forEach(([type, listener]) => element.removeEventListener(type, listener));
+      if (!element.isConnected) return;
+      const beyond = `0 ${away * (element.offsetHeight + element.offsetTop + 24)}px`;
+      const leaving = element.animate(prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, translate: beyond }, GLIDE);
+      leaving.finished.catch(() => {}).then(() => element.remove());
+    }
+
+    if (action) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'lg-toast-action';
+      button.textContent = action.label;
+      button.addEventListener('click', () => {
+        dismiss();
+        action.onSelect?.();
+      });
+      element.append(button);
+    }
+
+    const show = () => {
+      if (gone) return;
+      stack.append(element);
+      listeners.forEach(([type, listener]) => element.addEventListener(type, listener));
+      toastEnds.set(element, dismiss);
+      Array.from(stack.children).slice(0, -TOASTS_AT_ONCE).forEach((old) => toastEnds.get(old)?.());
+      const from = prefersReducedMotion() ? { opacity: 0 } : { opacity: 0, translate: `0 ${away * (element.offsetHeight + 24)}px` };
+      element.animate([from, {}], { duration: 450, easing: GLIDE.easing });
+      run();
+    };
+    const isFirst = !stack.childElementCount;
+    placeToasts(stack);
+    // A screen reader only says what comes into a place that it already knows.
+    if (isFirst) setTimeout(show, 30);
+    else show();
+
+    return { element, dismiss };
   }
 
   /* ============================================================================
@@ -1615,6 +1871,8 @@
     setSegmentedIndex,
     initMenu,
     initSheet,
+    initDrawer,
+    toast,
     initStepper,
     initSearch,
     canRefract,

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.9.0 (2026-12-30)
+
+### Added
+
+- `.lg-drawer`: the menu of an app, on a native dialog that comes from the side where people start to read, or from the other one with `.lg-drawer-end`. The page behind stays still. `initDrawer()` lets a finger send it back to its side, and closes it when one of its links is followed. It lets more of the page through than a sheet (`--lg-tint-drawer`).
+- `toast()`: a short notice in a glass capsule that comes from the top or the bottom and leaves on its own. It can have one button, waits while a pointer is over it or the focus is in it, and a finger or Escape sends it away. A screen reader says it. It also shows over an open sheet or alert, where its button still works.
+- `.lg-menu-item` marks the open page with `aria-current="page"`, in a drawer or in a menu of links.
+
+### Changed
+
+- A sheet and a drawer share the code that asks to close, leaves the screen and closes from outside. Nothing changes for a sheet.
+
 ## 1.8.0 (2026-12-30)
 
 ### Added

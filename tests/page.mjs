@@ -59,7 +59,8 @@ const launch = (extraPrefsFirefox) => {
   if (webkit) return launchWebKit();
   return puppeteer.launch(
     firefox
-      ? { browser: 'firefox', executablePath, extraPrefsFirefox }
+      ? // With this setting a wheel scrolls as a real one does. Without it, Firefox takes no notice of `overscroll-behavior`.
+        { browser: 'firefox', executablePath, extraPrefsFirefox: { 'remote.events.async.wheel.enabled': true, ...extraPrefsFirefox } }
       : { ...(executablePath ? { executablePath } : { channel: 'chrome' }), args: ['--no-sandbox'] }
   );
 };

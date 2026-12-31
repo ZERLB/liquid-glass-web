@@ -1,6 +1,6 @@
 ---
 name: liquid-glass-web
-description: Build web interfaces with the look of iOS 26 Liquid Glass using liquid-glass-web, plain CSS and JavaScript with no dependencies - tab bar, sheet, alert, confirmation, menu, context menu, segmented control, slider, switch, stepper, search, badges, buttons and large title. Use it when a page or an app should have glass controls, or already uses `lg-` classes.
+description: Build web interfaces with the look of iOS 26 Liquid Glass using liquid-glass-web, plain CSS and JavaScript with no dependencies - tab bar, sheet, drawer, alert, toast, confirmation, menu, context menu, segmented control, slider, switch, stepper, search, badges, buttons and large title. Use it when a page or an app should have glass controls, or already uses `lg-` classes.
 ---
 
 # Liquid Glass Web
@@ -10,13 +10,13 @@ description: Build web interfaces with the look of iOS 26 Liquid Glass using liq
 ## Load it
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.css">
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.8.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
 </script>
 ```
 
-With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.8.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
+With npm, from GitHub: `npm install --allow-git=root github:ZERLB/liquid-glass-web#v1.9.0`. Then `import { initTabBar } from 'liquid-glass-web'` and `import 'liquid-glass-web/css'`. The package called `liquid-glass-web` on the npm registry is a different project: do not install it by name.
 
 ## Rules
 
@@ -120,6 +120,38 @@ For a question that has to be answered before anything else. No script: read `re
   </form>
 </dialog>
 ```
+
+## Drawer
+
+For the menu of an app, at the side. The page behind stays still.
+
+```html
+<button class="lg-glass lg-btn" type="button" command="show-modal" commandfor="places" aria-label="Menu"><svg aria-hidden="true">…</svg></button>
+
+<dialog id="places" class="lg-glass lg-drawer" closedby="any" aria-label="Menu">
+  <nav>
+    <a class="lg-menu-item" href="/" aria-current="page">Home</a>
+    <a class="lg-menu-item" href="/saved">Saved</a>
+    <hr>
+    <a class="lg-menu-item" href="/settings">Settings</a>
+  </nav>
+</dialog>
+```
+
+`initDrawer(dialog)` lets a finger send it back to its side and closes it when one of its links is followed. `.lg-drawer-end` puts it at the other side. Its items are `.lg-menu-item`, and `aria-current="page"` marks the open page.
+
+## Toast
+
+For a short notice that needs no answer. No HTML to write: the function makes it.
+
+```js
+import { toast } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.9.0/dist/liquid-glass.mjs';
+
+toast('Saved');
+toast('Moved to the archive', { action: { label: 'Undo', onSelect: () => restore() } });
+```
+
+Options: `duration` in milliseconds (`0` stays), `edge: 'bottom'`, `icon` (an element) and `action: { label, onSelect }`. It returns `element` and `dismiss()`. The words are shown as text. For a question that must be answered, use an alert.
 
 ## Stepper
 
