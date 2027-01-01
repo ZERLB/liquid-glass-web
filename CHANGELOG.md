@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.1 (2027-01-01)
+
+### Fixed
+
+- A notice that was already on the screen when a sheet, a drawer or an alert opened stayed behind it, where its button could not be pressed. The dialog now takes it in, and gives it back to the page when it closes.
+- In Safari 26.0, the menu of a button near the end of a page that had scrolled opened below the screen. `initMenu()` now sends it to the side where it fits.
+- In dark, the label of the open tab was hard to read over a light picture: 4.39:1, and it needs 4.5:1. The lens lets less light through there: `--lg-lens-bg` goes from 0.14 to 0.1 of white.
+
 ## 1.10.0 (2026-12-31)
 
 ### Changed

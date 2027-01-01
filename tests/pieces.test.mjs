@@ -438,6 +438,35 @@ describe(`pieces in ${browserName}`, { skip: !browser, concurrency: firefox ? 1 
     await page.close();
   });
 
+  it('the menu of a button that the browser leaves out of the screen goes to its other side', async () => {
+    const page = await open(menu([['Share'], ['Delete']]), { setup: `window.control = LG.initMenu(get('menu'));` });
+    if (!(await page.evaluate(() => CSS.supports('position-area: block-end')))) return page.close();
+    // As Safari 26.0 does once the page has scrolled: the menu is under its button, below the screen.
+    await page.evaluate(() => {
+      get('more').style.cssText = 'position: fixed; bottom: 20px; left: 20px';
+      Object.assign(get('menu').style, { positionTryFallbacks: 'none', translate: '0 150px' });
+    });
+    await page.click('#more');
+    assert.equal(await menuFocus(page, true), 'Share');
+    await page.evaluate(() => (get('menu').style.cssText = ''));
+    await settle(page);
+    const [place, from] = [await box(page, '#menu'), await box(page, '#more')];
+    assert.equal(await page.$eval('#menu', (el) => el.getAttribute('data-lg-flip')), 'block');
+    near(place.bottom, from.top - 8, 1, 'above its button');
+    near(place.left, from.left, 1, 'side');
+    await page.keyboard.press('Escape');
+    await menuFocus(page, false);
+    assert.equal(await page.$eval('#menu', (el) => el.hasAttribute('data-lg-flip')), false);
+    // Where it fits, nothing is said.
+    await page.evaluate(() => (get('more').style.cssText = 'position: fixed; top: 20px; left: 20px'));
+    await page.click('#more');
+    await menuFocus(page, true);
+    await settle(page);
+    assert.equal(await page.$eval('#menu', (el) => el.hasAttribute('data-lg-flip')), false);
+    near((await box(page, '#menu')).top, (await box(page, '#more')).bottom + 8, 1, 'under its button');
+    await page.close();
+  });
+
   it('a finger that stays opens the menu, and does not follow the link when it leaves', { skip: !chromium }, async () => {
     const page = await open(menu([['Share'], ['Delete']]) + cards + '<div style="height: 2000px"></div>', { setup: startContext });
     const finger = await page.createCDPSession();

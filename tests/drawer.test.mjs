@@ -361,6 +361,29 @@ describe(`notices in ${browserName}`, { skip: !browser, concurrency: firefox ? 1
     await page.close();
   });
 
+  it('a dialog that opens over a notice takes it in, with its button, and gives it back when it closes', async () => {
+    const page = await toastPage(`window.notice = LG.toast('Saved', { duration: 0, action: { label: 'Undo', onSelect: () => seen.push('undone') } });`);
+    await appears(page);
+    await settle(page);
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', '<dialog id="sheet" class="lg-glass lg-sheet" aria-label="Sheet"><p>Something to do</p></dialog>');
+      get('sheet').showModal();
+    });
+    await page.waitForFunction(() => document.querySelector('.lg-toasts').parentNode.id === 'sheet', { timeout: 5000 });
+    await settle(page);
+    assert.deepEqual(await page.$eval('.lg-toasts', (stack) => [stack.matches(':popover-open'), stack.textContent, notice.element.isConnected]), [true, 'SavedUndo', true]);
+    near((await box(page, '.lg-toast')).top, 12, 1, 'still at the top of the screen');
+    await page.evaluate(() => get('sheet').close());
+    await page.waitForFunction(() => document.querySelector('.lg-toasts').parentNode === document.body, { timeout: 5000 });
+    await page.evaluate(() => get('sheet').showModal());
+    await page.waitForFunction(() => document.querySelector('.lg-toasts').parentNode.id === 'sheet', { timeout: 5000 });
+    await settle(page);
+    await page.click('.lg-toast-action');
+    await leaves(page);
+    assert.deepEqual(await page.evaluate(() => seen), ['undone']);
+    await page.close();
+  });
+
   it('with less motion it fades, and on paper it is not there', async () => {
     const page = await toastPage(`window.notice = LG.toast('Saved', { duration: 0 });`, { media: 'prefers-reduced-motion: reduce' });
     await appears(page);

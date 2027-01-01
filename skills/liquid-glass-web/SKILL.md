@@ -10,9 +10,9 @@ description: Build web interfaces with the look of iOS 26 Liquid Glass using liq
 ## Load it
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.1/dist/liquid-glass.css">
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.1/dist/liquid-glass.mjs';
 </script>
 ```
 
@@ -145,7 +145,7 @@ For the menu of an app, at the side. The page behind stays still.
 For a short notice that needs no answer. No HTML to write: the function makes it.
 
 ```js
-import { toast } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.mjs';
+import { toast } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.1/dist/liquid-glass.mjs';
 
 toast('Saved');
 toast('Moved to the archive', { action: { label: 'Undo', onSelect: () => restore() } });

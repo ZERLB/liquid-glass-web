@@ -1105,7 +1105,29 @@
       if (menu.contains(tree.activeElement)) opener?.focus({ preventScroll: true });
     };
 
-    const onToggle = ({ newState }) => newState === 'open' && focusFirst();
+    /**
+     * Safari 26.0 does not turn the menu of a button to its other side once the page has scrolled, and leaves it
+     * out of the screen. Where there is room on that side, it is sent there.
+     */
+    const keepInside = () => {
+      if (element || !opener?.isConnected || !CSS.supports('position-area: block-end')) return;
+      const [box, from] = [menu.getBoundingClientRect(), opener.getBoundingClientRect()];
+      const { clientWidth, clientHeight } = document.documentElement;
+      // It may still be growing: its middle is where it will be.
+      const [x, y, w, h] = [(box.left + box.right) / 2, (box.top + box.bottom) / 2, menu.offsetWidth / 2, menu.offsetHeight / 2];
+      const sides = [];
+      if (y + h > clientHeight && from.top - 2 * h - 16 >= 0) sides.push('block');
+      if (y - h < 0 && from.bottom + 2 * h + 16 <= clientHeight) sides.push('block');
+      if (x + w > clientWidth && from.right - 2 * w >= 0) sides.push('inline');
+      if (x - w < 0 && from.left + 2 * w <= clientWidth) sides.push('inline');
+      if (sides.length) menu.setAttribute('data-lg-flip', sides.join(' '));
+    };
+
+    const onToggle = ({ newState }) => {
+      if (newState !== 'open') return menu.removeAttribute('data-lg-flip');
+      keepInside();
+      focusFirst();
+    };
 
     // The arrows that open a menu from its button.
     const onButtonKey = (event) => {
@@ -1462,17 +1484,26 @@
   const toastStacks = new Map(); // one for each edge
   const toastEnds = new WeakMap(); // how to send each notice away
 
+  let toastWatch = null; // sees the dialogs open and close while there are notices
+
   /** What is outside a dialog that stops the page cannot be pressed or read aloud, so the notices go into it. */
   function placeToasts(stack) {
     const home = Array.from(document.querySelectorAll('dialog:modal')).at(-1) ?? document.body;
-    if (stack.parentNode !== home) {
-      home.append(stack);
-      if (home !== document.body) home.addEventListener('close', () => stack.isConnected && placeToasts(stack), { once: true });
-    }
+    if (stack.parentNode !== home) home.append(stack);
     if (typeof stack.showPopover !== 'function') return;
     // Above whatever opened after it. Not while it shows a notice, which would start again.
     if (stack.matches(':popover-open') && !stack.childElementCount) stack.hidePopover();
     if (!stack.matches(':popover-open')) stack.showPopover();
+  }
+
+  /** A dialog that opens over a notice takes it in, and one that closes gives it back to the page. */
+  function watchDialogs() {
+    if (toastWatch || typeof MutationObserver === 'undefined') return;
+    toastWatch = new MutationObserver((changes) => {
+      if (!changes.some(({ target }) => target.localName === 'dialog')) return;
+      toastStacks.forEach((stack) => stack.isConnected && stack.childElementCount && placeToasts(stack));
+    });
+    toastWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['open'], subtree: true });
   }
 
   function toast(message, { duration, edge = 'top', icon, action } = {}) {
@@ -1591,6 +1622,7 @@
       run();
     };
     const isFirst = !stack.childElementCount;
+    watchDialogs();
     placeToasts(stack);
     // A screen reader only says what comes into a place that it already knows.
     if (isFirst) setTimeout(show, 30);

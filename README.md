@@ -16,10 +16,10 @@ A tab bar with a glass lens that travels from tab to tab, slides under a finger 
 From a CDN, with no build step:
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.1/dist/liquid-glass.css">
 
 <script type="module">
-  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.0/dist/liquid-glass.mjs';
+  import { initTabBar } from 'https://cdn.jsdelivr.net/gh/ZERLB/liquid-glass-web@1.10.1/dist/liquid-glass.mjs';
 </script>
 ```
 
@@ -364,7 +364,7 @@ const notice = toast('Moved to the archive', {
 notice.dismiss();
 ```
 
-A screen reader says it without stopping what it was saying. It waits while a pointer is over it or the focus is inside it, and a finger, or Escape, sends it away. Over an open sheet or alert it still shows and its button still works; one that was already there when the sheet opened stays behind it. Three stay at most. The words are shown as text, never as HTML.
+A screen reader says it without stopping what it was saying. It waits while a pointer is over it or the focus is inside it, and a finger, or Escape, sends it away. Over an open sheet or alert it still shows and its button still works, also when the sheet opens after it. Three stay at most. The words are shown as text, never as HTML.
 
 | Option | Default | What it does |
 | --- | --- | --- |
